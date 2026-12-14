@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" role="img" aria-label="RADMANAGEMENT LLC Logo">
+  <defs>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6ce5f5" stop-opacity="0.45"/>
+      <stop offset="58%" stop-color="#1b6b8f" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#07162b" stop-opacity="0.96"/>
+    </radialGradient>
+    <linearGradient id="ringOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5be0f0"/>
+      <stop offset="30%" stop-color="#165a84"/>
+      <stop offset="60%" stop-color="#0a2545"/>
+      <stop offset="85%" stop-color="#2eaeb9"/>
+      <stop offset="100%" stop-color="#7ef2ff"/>
+    </linearGradient>
+    <linearGradient id="ringBlade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6ce5f5" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#1f8aa8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#0c2d52" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="letterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e6b8a"/>
+      <stop offset="50%" stop-color="#0f3459"/>
+      <stop offset="100%" stop-color="#0b2442"/>
+    </linearGradient>
+    <linearGradient id="circuitGradL" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#5be0f0"/>
+      <stop offset="100%" stop-color="#2a94a6"/>
+    </linearGradient>
+    <linearGradient id="circuitGradR" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#5be0f0"/>
+      <stop offset="100%" stop-color="#2a94a6"/>
+    </linearGradient>
+    <filter id="cyanGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- LEFT PCB CIRCUIT TRACES -->
+  <g stroke="url(#circuitGradL)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <path d="M98 42 L80 24 L56 24"/>
+    <path d="M94 52 L72 34 L42 34"/>
+    <path d="M90 62 L62 46 L26 46 L18 38"/>
+    <path d="M88 70 L56 58 L28 58"/>
+    <path d="M36 74 L16 74"/>
+    <path d="M36 82 L12 82"/>
+    <path d="M36 90 L18 90"/>
+    <path d="M88 94 L62 106 L28 106 L18 114"/>
+    <path d="M92 104 L68 118 L40 118"/>
+    <path d="M98 116 L80 134 L54 134"/>
+    <path d="M74 106 L58 124 L36 124"/>
+    <path d="M76 54 L62 38 L46 38"/>
+  </g>
+  <!-- Left circuit terminal nodes -->
+  <g fill="#5be0f0" stroke="#081a33" stroke-width="0.9">
+    <circle cx="54" cy="24" r="2.6"/>
+    <circle cx="40" cy="34" r="2.3"/>
+    <circle cx="17" cy="37" r="2.6"/>
+    <circle cx="26" cy="58" r="2.4"/>
+    <circle cx="14" cy="74" r="2.4"/>
+    <circle cx="10" cy="82" r="2.7"/>
+    <circle cx="16" cy="90" r="2.3"/>
+    <circle cx="17" cy="115" r="2.6"/>
+    <circle cx="38" cy="118" r="2.4"/>
+    <circle cx="52" cy="134" r="2.6"/>
+    <circle cx="34" cy="124" r="2.2"/>
+    <circle cx="45" cy="38" r="2.1"/>
+  </g>
+
+  <!-- RIGHT PCB CIRCUIT TRACES -->
+  <g stroke="url(#circuitGradR)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    <path d="M222 42 L240 24 L264 24"/>
+    <path d="M226 52 L248 34 L278 34"/>
+    <path d="M230 62 L258 46 L294 46 L302 38"/>
+    <path d="M232 70 L264 58 L292 58"/>
+    <path d="M284 74 L304 74"/>
+    <path d="M284 82 L308 82"/>
+    <path d="M284 90 L302 90"/>
+    <path d="M232 94 L258 106 L292 106 L302 114"/>
+    <path d="M228 104 L252 118 L280 118"/>
+    <path d="M222 116 L240 134 L266 134"/>
+    <path d="M246 106 L262 124 L284 124"/>
+    <path d="M244 54 L258 38 L274 38"/>
+  </g>
+  <!-- Right circuit terminal nodes -->
+  <g fill="#5be0f0" stroke="#081a33" stroke-width="0.9">
+    <circle cx="266" cy="24" r="2.6"/>
+    <circle cx="280" cy="34" r="2.3"/>
+    <circle cx="303" cy="37" r="2.6"/>
+    <circle cx="294" cy="58" r="2.4"/>
+    <circle cx="306" cy="74" r="2.4"/>
+    <circle cx="310" cy="82" r="2.7"/>
+    <circle cx="304" cy="90" r="2.3"/>
+    <circle cx="303" cy="115" r="2.6"/>
+    <circle cx="282" cy="118" r="2.4"/>
+    <circle cx="268" cy="134" r="2.6"/>
+    <circle cx="286" cy="124" r="2.2"/>
+    <circle cx="275" cy="38" r="2.1"/>
+  </g>
+
+  <!-- FLANKING R AND M LETTERS (OUTLINED TECH STYLE) -->
+  <g filter="url(#cyanGlow)">
+    <text x="58" y="96" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="800" font-size="40" fill="url(#letterGrad)" stroke="#5ce1ef" stroke-width="2">R</text>
+    <text x="262" y="96" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-weight="800" font-size="40" fill="url(#letterGrad)" stroke="#5ce1ef" stroke-width="2">M</text>
+  </g>
+
+  <!-- CENTER APERTURE / CT GANTRY RING -->
+  <g>
+    <!-- Outer dark navy rim + metallic cyan bevel -->
+    <circle cx="160" cy="80" r="65" fill="#07182e" stroke="url(#ringOuter)" stroke-width="5"/>
+    <circle cx="160" cy="80" r="59" fill="none" stroke="#0d2a4d" stroke-width="7"/>
+    <circle cx="160" cy="80" r="55" fill="url(#coreGlow)" stroke="#48d6e8" stroke-width="1.6" opacity="0.95"/>
+
+    <!-- Segmented 6-blade shutter / gantry arcs -->
+    <g stroke="url(#ringBlade)" stroke-width="2.2" fill="none" stroke-linecap="round" filter="url(#cyanGlow)">
+      <path d="M160 20 A60 60 0 0 1 208 44 L196 52"/>
+      <path d="M214 55 A60 60 0 0 1 214 105 L201 99"/>
+      <path d="M208 116 A60 60 0 0 1 160 140 L160 126"/>
+      <path d="M148 139 A60 60 0 0 1 112 116 L124 108"/>
+      <path d="M106 105 A60 60 0 0 1 106 55 L119 61"/>
+      <path d="M112 44 A60 60 0 0 1 160 20 L160 34"/>
+    </g>
+
+    <!-- Inner technical concentric ring -->
+    <circle cx="160" cy="80" r="46" fill="none" stroke="#6ce5f5" stroke-width="1" stroke-dasharray="14 6 4 6" opacity="0.65"/>
+  </g>
+
+  <!-- LUMINOUS AXIAL BRAIN MRI ILLUSTRATION -->
+  <g filter="url(#softGlow)" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Soft inner brain bioluminescence -->
+    <ellipse cx="160" cy="80" rx="31" ry="37" fill="#34c5d6" opacity="0.16"/>
+
+    <!-- Left Hemisphere Outer Contour -->
+    <path d="M157 44 C143 44, 132 52, 129 64 C126 72, 126 84, 129 94 C132 108, 143 116, 157 116 C158 102, 158 58, 157 44 Z"
+          fill="#0c3a56" fill-opacity="0.55" stroke="#6ce5f5" stroke-width="2"/>
+    <!-- Right Hemisphere Outer Contour -->
+    <path d="M163 44 C177 44, 188 52, 191 64 C194 72, 194 84, 191 94 C188 108, 177 116, 163 116 C162 102, 162 58, 163 44 Z"
+          fill="#0c3a56" fill-opacity="0.55" stroke="#6ce5f5" stroke-width="2"/>
+
+    <!-- Longitudinal Fissure Highlight -->
+    <line x1="160" y1="45" x2="160" y2="115" stroke="#9cf5ff" stroke-width="1.2" opacity="0.8"/>
+
+    <!-- Left Hemisphere Cortical Gyri & Sulci -->
+    <g fill="none" stroke="#7ef0fc" stroke-width="1.35" opacity="0.92">
+      <path d="M155 51 C146 51, 140 56, 143 61 C146 65, 135 67, 134 73"/>
+      <path d="M155 62 C148 63, 145 69, 151 73 C143 75, 135 80, 137 86"/>
+      <path d="M155 77 C147 78, 142 84, 148 89 C142 93, 136 99, 142 104"/>
+      <path d="M155 95 C148 97, 145 104, 152 108"/>
+      <path d="M134 62 C139 60, 141 55, 138 52"/>
+      <path d="M131 82 C136 81, 139 87, 134 92"/>
+      <path d="M137 101 C141 103, 144 109, 149 111"/>
+    </g>
+
+    <!-- Right Hemisphere Cortical Gyri & Sulci (mirrored) -->
+    <g fill="none" stroke="#7ef0fc" stroke-width="1.35" opacity="0.92">
+      <path d="M165 51 C174 51, 180 56, 177 61 C174 65, 185 67, 186 73"/>
+      <path d="M165 62 C172 63, 175 69, 169 73 C177 75, 185 80, 183 86"/>
+      <path d="M165 77 C173 78, 178 84, 172 89 C178 93, 184 99, 178 104"/>
+      <path d="M165 95 C172 97, 175 104, 168 108"/>
+      <path d="M186 62 C181 60, 179 55, 182 52"/>
+      <path d="M189 82 C184 81, 181 87, 186 92"/>
+      <path d="M183 101 C179 103, 176 109, 171 111"/>
+    </g>
+  </g>
+</svg>

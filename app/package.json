@@ -1,0 +1,21 @@
+{
+  "name": "radmanagement-hub",
+  "version": "1.0.0",
+  "description": "RADMANAGEMENT LLC — Unified Radiology Enterprise Training Hub, Clinical Sandbox Studio & Media Recorder",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google-cloud/firestore": "^7.10.0",
+    "@google-cloud/storage": "^7.14.0",
+    "@google-cloud/text-to-speech": "^5.6.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.1",
+    "multer": "^1.4.5-lts.1"
+  }
+}

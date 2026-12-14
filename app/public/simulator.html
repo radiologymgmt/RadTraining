@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RADMANAGEMENT LLC | Clinical Sandbox Studio</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/radmgmt-logo.svg">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg-primary: #0b192e;
+      --bg-secondary: #112542;
+      --bg-tertiary: #18355c;
+      --bg-card: #0f213b;
+      --bg-input: #081426;
+      --border-color: #1e3f66;
+      --accent-teal: #34b6c4;
+      --accent-cyan: #2eaeb9;
+      --accent-cyan-bright: #5ce1ef;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-primary);
+      color: #f8fafc;
+      overflow: hidden;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      user-select: none;
+    }
+
+    .font-tech { font-family: 'JetBrains Mono', monospace; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #081426; }
+    ::-webkit-scrollbar-thumb { background: #475f85; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-cyan); }
+
+    .sim-header {
+      background: rgba(13, 30, 54, 0.96);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 40;
+    }
+
+    .glass-panel {
+      background: rgba(15, 33, 59, 0.96);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-color);
+    }
+
+    .input-field {
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+      color: #f8fafc;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent-cyan-bright);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+    }
+
+    #simStage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      background: #1a2536;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #mediaViewportBox {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .runtime-hotspot {
+      position: absolute;
+      border: 2.5px solid #22d3ee;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.18);
+      cursor: pointer;
+      z-index: 30;
+      transition: transform 0.15s ease, background 0.15s ease;
+      animation: hotspotPulseCyan 1.8s infinite;
+    }
+    .runtime-hotspot:hover { background: rgba(34, 211, 238, 0.32); transform: scale(1.01); }
+
+    .mode-test-me .runtime-hotspot { border-color: transparent; background: transparent; animation: none; }
+    .mode-test-me .runtime-hotspot:hover { background: rgba(255, 255, 255, 0.04); transform: none; }
+    .mode-show-me .runtime-hotspot { border: 3px solid #fbbf24; background: rgba(251, 191, 36, 0.25); animation: hotspotPulseGold 1.2s infinite; }
+    .mode-whatif-me .runtime-hotspot { border: 2.5px dashed #c084fc; background: rgba(192, 132, 252, 0.2); animation: none; }
+
+    .hotspot-badge {
+      position: absolute;
+      top: -10px;
+      left: -10px;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #0891b2;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+    .mode-test-me .hotspot-badge { display: none; }
+
+    .shell-action-btn { cursor: pointer; transition: all 0.15s ease; }
+    .shell-action-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35); }
+
+    .whatif-tooltip {
+      position: fixed;
+      background: #081426;
+      border: 1.5px solid #c084fc;
+      color: #f8fafc;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      max-width: 290px;
+      z-index: 200;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.75);
+      display: none;
+      pointer-events: none;
+    }
+
+    @keyframes hotspotPulseCyan {
+      0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.65); }
+      70% { box-shadow: 0 0 0 10px rgba(34, 211, 238, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+    }
+    @keyframes hotspotPulseGold {
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.8); }
+      70% { box-shadow: 0 0 0 14px rgba(251, 191, 36, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP SIMULATION & STUDIO CONTROLLER BAR -->
+  <header class="sim-header">
+    <div class="flex items-center gap-3">
+      <div class="h-10 px-1.5 rounded-xl bg-[#071426] border border-[#34b6c4]/40 flex items-center justify-center shadow-md shrink-0">
+        <img src="/assets/radmgmt-logo.svg" alt="RADMANAGEMENT LLC Logo" class="h-8 w-auto object-contain">
+      </div>
+      <div>
+        <h1 class="text-xs sm:text-sm font-extrabold text-white tracking-wide flex items-center gap-1.5 leading-none">
+          <span>RADMANAGEMENT</span> <span class="text-[#34b6c4]">LLC</span>
+          <span id="roleBadge" class="text-[9px] font-tech font-bold uppercase px-2 py-0.5 rounded bg-[#081426] text-[#5ce1ef] border border-[#34b6c4]/45 ml-1">Clinical Sandbox</span>
+        </h1>
+        <p class="text-[10px] text-slate-300 font-mono mt-0.5" id="simUserLabel">Authenticating...</p>
+      </div>
+    </div>
+
+    <!-- Workflow Selector, Admin Authoring Tools & Mode Switcher -->
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+      <div class="flex items-center gap-1.5 bg-[#081426] px-2.5 py-1 rounded-xl border border-[#1e3f66]">
+        <label for="scenarioSelect" class="text-[10px] font-tech text-slate-300 uppercase font-bold hidden lg:inline">Workflow:</label>
+        <select id="scenarioSelect" onchange="switchScenario(this.value)" class="bg-transparent text-xs font-bold text-cyan-400 focus:outline-none cursor-pointer max-w-[170px] sm:max-w-xs truncate"></select>
+      </div>
+
+      <div id="adminStudioControls" class="flex items-center gap-1">
+        <button onclick="openScenarioMetaModal('create')" class="px-2.5 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition shadow">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span class="hidden xl:inline">New</span>
+        </button>
+        <button onclick="openStoryboardBuilderModal()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition shadow">
+          <i data-lucide="images" class="w-3.5 h-3.5"></i> <span>Screens &amp; Steps</span>
+        </button>
+        <button onclick="openAnalyticsModal()" class="p-1.5 bg-[#081426] hover:bg-[#112542] border border-[#1e3f66] text-emerald-300 rounded-lg transition" title="Simulation Telemetry">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+        </button>
+        <button onclick="promptDeleteCurrentScenario()" class="p-1.5 text-rose-400 hover:bg-rose-950/50 rounded-lg transition" title="Delete Active Workflow">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <div class="h-5 w-px bg-[#1e3f66] mx-0.5 hidden sm:block"></div>
+
+      <div class="flex items-center gap-1 bg-[#081426] p-1 rounded-xl border border-[#1e3f66]">
+        <button onclick="setMode('show')" id="mode-show" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Show Me</button>
+        <button onclick="setMode('try')" id="mode-try" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Try Me</button>
+        <button onclick="setMode('test')" id="mode-test" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500 text-black shadow">Test Me</button>
+        <button onclick="setMode('whatif')" id="mode-whatif" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">What-If?</button>
+      </div>
+
+      <button onclick="openHowToGuideModal()" class="px-2.5 py-1 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-300 rounded-lg text-xs font-bold flex items-center gap-1 transition">
+        <i data-lucide="help-circle" class="w-3.5 h-3.5"></i> <span class="hidden md:inline">How-To Guide</span>
+      </button>
+
+      <button onclick="toggleVoiceNarration()" id="btnVoiceToggle" class="p-1.5 bg-[#081426] hover:bg-[#112542] border border-[#1e3f66] text-cyan-300 rounded-lg transition" title="Toggle AI Voice Guidance">
+        <i data-lucide="volume-2" class="w-4 h-4"></i>
+      </button>
+
+      <button onclick="exitSimulation()" class="text-rose-400 hover:text-rose-300 p-1" title="Return to Training Hub">
+        <i data-lucide="x-circle" class="w-5 h-5"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN INTERACTIVE STAGE -->
+  <main id="simStage">
+    <div id="stageMediaWrapper" class="relative w-full h-full flex items-center justify-center overflow-hidden p-3">
+      <div id="mediaViewportBox" class="hidden rounded-xl overflow-hidden shadow-2xl border border-[#1e3f66] bg-black">
+        <img id="stageImg" src="" class="max-w-full max-h-[calc(100vh-76px)] object-contain hidden select-none pointer-events-none" alt="Clinical Screen Capture">
+        <video id="stageVideo" src="" class="max-w-full max-h-[calc(100vh-76px)] object-contain hidden select-none pointer-events-none" playsinline loop muted autoplay></video>
+        <div id="hotspotLayer" class="absolute inset-0 z-20"></div>
+      </div>
+
+      <!-- Built-In Clinical Application Shell -->
+      <div id="stageMockShell" class="w-full h-full flex flex-col bg-[#1e293b] rounded-xl overflow-hidden border border-[#1e3f66] shadow-2xl">
+        <div id="shellTopBar" class="bg-[#005A9C] text-white px-5 py-2.5 flex justify-between items-center text-xs font-bold shadow">
+          <div class="flex items-center gap-3">
+            <span id="shellSystemName" class="tracking-wide">Onco EMR Hyperspace</span>
+            <span id="shellDeptBadge" class="bg-white/20 px-2 py-0.5 rounded font-mono text-[10px]">RAD ONC MAIN</span>
+          </div>
+          <div id="shellPatientBanner" class="font-mono text-[11px]">VANCE-SMITH, ELEANOR • MRN: 98412 • eGFR: 68 mL/min</div>
+        </div>
+
+        <div class="flex flex-1 overflow-hidden">
+          <div id="shellLeftNav" class="w-52 bg-[#f1f5f9] border-r border-[#cbd5e1] p-2.5 space-y-1.5 text-slate-800 text-xs font-semibold shrink-0">
+            <div class="p-2 bg-[#e2e8f0] rounded-lg font-bold text-[#005A9C] flex items-center justify-between">
+              <span>Patient Overview</span><span class="text-[10px] font-mono">F2</span>
+            </div>
+            <div onclick="triggerShellActionKeyword('order')" class="shell-action-btn p-2 hover:bg-[#e2e8f0] rounded-lg flex items-center justify-between">
+              <span>Order Entry &amp; Auth</span><i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
+            </div>
+            <div onclick="triggerShellActionKeyword('mpi')" class="shell-action-btn p-2 hover:bg-[#e2e8f0] rounded-lg flex items-center justify-between">
+              <span>MPI Identity Merge</span><i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
+            </div>
+            <div onclick="triggerShellActionKeyword('mwl')" class="shell-action-btn p-2 hover:bg-[#e2e8f0] rounded-lg flex items-center justify-between">
+              <span>Modality Worklist</span><i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
+            </div>
+            <div onclick="triggerShellActionKeyword('pacs')" class="shell-action-btn p-2 hover:bg-[#e2e8f0] rounded-lg flex items-center justify-between">
+              <span>PACS Reconciliation</span><i data-lucide="chevron-right" class="w-3 h-3 text-slate-400"></i>
+            </div>
+          </div>
+
+          <div id="shellMainCanvas" class="flex-1 bg-white p-6 text-slate-800 overflow-y-auto">
+            <div class="max-w-2xl space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+                <h2 id="shellWorkspaceHeading" class="text-lg font-bold text-slate-900">Registration &amp; Modality Reconciliation</h2>
+                <span id="shellAccessionTag" class="px-2.5 py-1 rounded bg-slate-100 border border-slate-300 font-mono text-xs font-bold text-slate-700">ACC: 8920155</span>
+              </div>
+              <div class="border border-slate-300 rounded-xl p-4 bg-slate-50 space-y-3 shadow-sm">
+                <div class="flex items-center justify-between">
+                  <div class="font-bold text-sm text-[#005A9C]" id="shellOrderTitle">CT CHEST/ABD/PELVIS W/ IV CONTRAST</div>
+                  <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-mono text-[10px] font-bold">STAT</span>
+                </div>
+                <div class="text-xs text-slate-600" id="shellOrderSub">Ordering Provider: Dr. M. Chen • Modality: CT-02</div>
+                <div id="shellClinicalAlert" class="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
+                  ⚠ Verify Patient Identity, eGFR Lab Thresholds &amp; Accession Match
+                </div>
+                <div id="shellDynamicActionButtons" class="pt-2 flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Scenario Floating Decision Card -->
+    <div id="simController" class="absolute bottom-6 right-6 w-96 max-w-[calc(100vw-2rem)] glass-panel rounded-2xl p-4 shadow-2xl z-30 space-y-3">
+      <div class="flex justify-between items-start border-b border-[#1e3f66] pb-2">
+        <div class="min-w-0 pr-2">
+          <h3 id="panelScenarioTitle" class="text-xs font-bold text-white truncate">Loading...</h3>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span id="panelModeBadge" class="text-[9px] font-tech text-amber-400 uppercase font-bold tracking-wide">TEST ME MODE</span>
+            <span id="screenIndicatorBadge" class="text-[9px] font-mono text-cyan-300 bg-cyan-950/80 px-1.5 py-0.2 rounded border border-cyan-500/30">Screen 1</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="pulseHintInTryMode()" id="btnHintPulse" class="hidden px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40 font-tech text-[9px] font-bold hover:bg-cyan-900">Hint</button>
+          <span id="stepCounterBadge" class="text-[9px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded">Step 1/1</span>
+        </div>
+      </div>
+
+      <div id="panelStepView" class="space-y-3">
+        <div id="panelPrompt" class="text-xs text-slate-100 leading-relaxed font-medium"></div>
+        <div id="panelChoices" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+        <div id="panelFeedback" class="hidden p-3 rounded-xl text-xs font-medium border"></div>
+      </div>
+
+      <div id="panelTerminalView" class="hidden space-y-3 pt-1 text-center"></div>
+    </div>
+  </main>
+
+  <div id="whatifTooltip" class="whatif-tooltip"></div>
+
+  <!-- MODAL 1: MULTI-IMAGE & MULTI-STEP STORYBOARD STUDIO -->
+  <div id="storyboardBuilderModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
+    <div class="glass-panel w-full max-w-6xl rounded-2xl p-5 max-h-[94vh] flex flex-col gap-4 text-xs border border-[#1e3f66] shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between border-b border-[#1e3f66] pb-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center">
+            <i data-lucide="images" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-tech text-emerald-300 font-bold text-sm">Multi-Image Workflow &amp; Step Storyboard Studio</h3>
+            <p class="text-[11px] text-slate-300">Upload multiple clinical screenshots directly to Google Cloud Storage, attach sequential steps to each image, and drag on the preview to set targets.</p>
+          </div>
+        </div>
+        <button onclick="closeStoryboardBuilderModal()" class="text-slate-300 hover:text-white p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto pr-1">
+        <!-- Column 1: Screens -->
+        <div class="lg:col-span-3 bg-[#081426] rounded-xl border border-[#1e3f66] p-3 flex flex-col justify-between space-y-3">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="font-tech text-[11px] uppercase font-bold text-cyan-400">1. Workflow Screens</span>
+              <span id="sbScreenCountBadge" class="text-[10px] font-mono text-slate-300">0 Screens</span>
+            </div>
+            <div class="space-y-1.5">
+              <label class="w-full py-2 px-3 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-lg text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow transition">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Upload Screenshot(s)
+                <input type="file" id="sbMultiImageInput" accept="image/png,image/jpeg,image/webp" multiple onchange="handleStoryboardMultiImageUpload(event)" class="hidden">
+              </label>
+              <button type="button" onclick="addBuiltInShellScreen()" class="w-full py-1.5 px-2.5 bg-[#112542] hover:bg-[#18355c] border border-[#1e3f66] text-slate-200 font-semibold rounded-lg text-[11px] flex items-center justify-center gap-1">
+                <i data-lucide="layout" class="w-3.5 h-3.5 text-cyan-400"></i> + Add Built-In EMR/RIS Shell
+              </button>
+              <div class="text-[10px] text-slate-400 text-center font-mono">Tip: Press <strong class="text-cyan-300">Ctrl+V</strong> to paste a screenshot from clipboard!</div>
+            </div>
+            <div id="sbScreensList" class="space-y-2 max-h-[46vh] overflow-y-auto pr-0.5 pt-1"></div>
+          </div>
+          <div id="sbUploadProgressBanner" class="hidden p-2 rounded-lg bg-cyan-950/80 border border-cyan-500/40 text-cyan-200 font-mono text-[10px] text-center">Uploading...</div>
+        </div>
+
+        <!-- Column 2: Interactive Preview -->
+        <div class="lg:col-span-5 bg-[#081426] rounded-xl border border-[#1e3f66] p-3 flex flex-col space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-tech text-[11px] uppercase font-bold text-amber-400">2. Visual Hotspot Target Preview</span>
+            <span id="sbActiveScreenLabel" class="text-[10px] font-mono text-slate-300">Screen 1</span>
+          </div>
+          <div id="sbPreviewStage" class="relative flex-1 min-h-[260px] bg-[#0f172a] rounded-xl border border-[#1e3f66] flex items-center justify-center overflow-hidden p-2">
+            <div id="sbPreviewViewport" class="relative inline-flex items-center justify-center max-w-full max-h-full">
+              <img id="sbPreviewImg" src="" class="max-w-full max-h-[42vh] object-contain hidden select-none rounded" alt="Screen Preview">
+              <div id="sbPreviewShellPlaceholder" class="p-6 text-center space-y-2">
+                <i data-lucide="monitor" class="w-10 h-10 text-cyan-400 mx-auto"></i>
+                <div class="text-xs font-bold text-white" id="sbShellTitleText">Built-In Clinical Application Shell</div>
+                <p class="text-[11px] text-slate-300 max-w-xs">Upload a screenshot on the left to draw visual click-targets directly on the image.</p>
+              </div>
+              <div id="sbPreviewHotspotsOverlay" class="absolute inset-0 z-10 cursor-crosshair"></div>
+              <div id="sbPreviewDragBox" class="absolute border-2 border-dashed border-amber-400 bg-amber-400/25 pointer-events-none hidden z-20"></div>
+            </div>
+          </div>
+          <div class="p-2.5 bg-[#0b192e] rounded-lg border border-[#1e3f66] flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-200"><strong class="text-amber-300">Click &amp; drag</strong> on the image above to place target box.</span>
+            <button type="button" onclick="clearSelectedStepHotspot()" class="px-2 py-1 bg-[#112542] hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 rounded text-[10px] font-bold shrink-0">Clear Box</button>
+          </div>
+        </div>
+
+        <!-- Column 3: Steps on Screen -->
+        <div class="lg:col-span-4 bg-[#081426] rounded-xl border border-[#1e3f66] p-3 flex flex-col justify-between space-y-3">
+          <div class="space-y-2.5 overflow-y-auto max-h-[62vh] pr-0.5">
+            <div class="flex items-center justify-between">
+              <span class="font-tech text-[11px] uppercase font-bold text-emerald-400">3. Steps on This Screen</span>
+              <button type="button" onclick="addStepToActiveScreen()" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded text-[11px] flex items-center gap-1">
+                <i data-lucide="plus" class="w-3 h-3"></i> Add Step
+              </button>
+            </div>
+            <div id="sbScreenStepsTabs" class="flex flex-wrap gap-1.5"></div>
+            <div id="sbStepFormContainer" class="space-y-2.5 pt-2 border-t border-[#1e3f66]">
+              <div class="flex items-center justify-between">
+                <span id="sbEditingStepHeading" class="font-bold text-xs text-white">Step 1 Details</span>
+                <button type="button" onclick="deleteSelectedStepFromScreen()" class="text-rose-400 hover:underline text-[10px] font-bold">Delete Step</button>
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-slate-300">Instruction Prompt Shown to User</label>
+                <textarea id="sbStepPromptInput" oninput="syncActiveStepField('prompt', this.value)" class="w-full input-field rounded-lg p-2 text-xs mt-1 h-16"></textarea>
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-slate-300">Correct Action Label</label>
+                <input type="text" id="sbStepCorrectActionInput" oninput="syncActiveStepField('correctText', this.value)" class="w-full input-field rounded-lg p-1.5 text-xs mt-1">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-emerald-300">Success Feedback Message</label>
+                <input type="text" id="sbStepFeedbackInput" oninput="syncActiveStepField('feedback', this.value)" class="w-full input-field rounded-lg p-1.5 text-xs mt-1">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-rose-300">Distractor / Incorrect Choice (Optional)</label>
+                <input type="text" id="sbStepDistractorInput" oninput="syncActiveStepField('distractorText', this.value)" class="w-full input-field rounded-lg p-1.5 text-xs mt-1">
+              </div>
+              <div>
+                <label class="text-[10px] font-semibold text-purple-300">What-If? Downstream Consequence</label>
+                <input type="text" id="sbStepWhatIfInput" oninput="syncActiveStepField('whatif', this.value)" class="w-full input-field rounded-lg p-1.5 text-xs mt-1">
+              </div>
+              <div class="p-2 bg-[#0b192e] rounded-lg border border-[#1e3f66] flex items-center justify-between text-[10px] font-mono">
+                <span class="text-slate-300">Target Box:</span>
+                <span id="sbStepCoordsBadge" class="text-cyan-300">Not set</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-[#1e3f66] shrink-0">
+        <div class="text-[11px] text-slate-300 font-mono" id="sbTotalSummaryText">Total: 1 Screen • 1 Step</div>
+        <div class="flex gap-2">
+          <button onclick="closeStoryboardBuilderModal()" class="px-4 py-2 bg-[#112542] hover:bg-[#18355c] text-slate-200 font-semibold rounded-lg">Cancel</button>
+          <button onclick="saveStoryboardWorkflowSubmit()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg shadow flex items-center gap-1.5">
+            <i data-lucide="save" class="w-4 h-4"></i> Save &amp; Publish Workflow
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: INTERACTIVE HOW-TO GUIDE -->
+  <div id="howToGuideModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-3xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto space-y-4 text-xs border border-cyan-500/40 shadow-2xl">
+      <div class="flex justify-between items-center border-b border-[#1e3f66] pb-3">
+        <h3 class="font-tech text-cyan-300 font-bold text-sm">RADMANAGEMENT LLC — Clinical Sandbox How-To Guide</h3>
+        <button onclick="closeHowToGuideModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="flex gap-2 bg-[#081426] p-1 rounded-xl border border-[#1e3f66] w-max">
+        <button onclick="switchGuideTab('user')" id="guide-tab-user" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 text-white shadow">End User (Trainee) Guide</button>
+        <button onclick="switchGuideTab('admin')" id="guide-tab-admin" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white">Admin &amp; Educator Authoring Guide</button>
+      </div>
+      <div id="guide-panel-user" class="space-y-3">
+        <div class="p-4 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1.5">
+          <h4 class="font-bold text-sm text-cyan-300">1. Running Multi-Screen Clinical Workflows</h4>
+          <p class="text-slate-200 leading-relaxed">Select your assigned clinical workflow from the top <strong>Workflow</strong> dropdown. Follow the instruction prompt in the bottom-right decision panel and click directly on the corresponding UI control on the screen.</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1"><div class="font-bold text-amber-300">Show Me Mode</div><p class="text-slate-300">Auto-highlights target buttons, narrates instructions via Google Cloud TTS, and advances through all screens automatically.</p></div>
+          <div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1"><div class="font-bold text-cyan-300">Try Me Mode</div><p class="text-slate-300">Assisted practice with immediate corrective feedback. Press <strong>H</strong> or click <strong>Hint</strong> to highlight the target button.</p></div>
+          <div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1"><div class="font-bold text-emerald-300">Test Me Mode</div><p class="text-slate-300">Unguided competency evaluation. Scoring <strong>&ge; 85%</strong> accredits your profile in Firestore.</p></div>
+          <div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1"><div class="font-bold text-purple-300">What-If? Mode</div><p class="text-slate-300">Hover over any screen control to inspect downstream clinical and HL7 consequences before clicking.</p></div>
+        </div>
+      </div>
+      <div id="guide-panel-admin" class="hidden space-y-3">
+        <div class="p-4 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-1.5">
+          <h4 class="font-bold text-sm text-emerald-300">Building Multi-Image Workflows (Screens &amp; Steps)</h4>
+          <p class="text-slate-200 leading-relaxed">1. Click <strong>+ New</strong> to name your workflow and select a domain.<br>2. Click <strong>Screens &amp; Steps</strong> to upload multiple PNG/JPG screenshots (or press <strong>Ctrl+V</strong> to paste from your clipboard).<br>3. Select a screen on the left, click <strong>+ Add Step</strong> on the right to attach multiple sequential steps to that single image, and <strong>click &amp; drag</strong> over each target button on the image preview.<br>4. Click <strong>Save &amp; Publish Workflow</strong>.</p>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-[#1e3f66]"><button onclick="closeHowToGuideModal()" class="px-5 py-2 bg-cyan-600 text-white font-bold rounded-lg">Got It</button></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: WORKFLOW METADATA -->
+  <div id="scenarioMetaModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-lg rounded-2xl p-5 space-y-4 text-xs border border-[#1e3f66] shadow-2xl">
+      <div class="flex justify-between items-center border-b border-[#1e3f66] pb-2">
+        <h3 id="smModalHeader" class="font-tech text-cyan-400 font-bold text-sm">Create Clinical Workflow</h3>
+        <button onclick="closeScenarioMetaModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <input type="hidden" id="smScenarioId" value="">
+      <div><label class="font-semibold text-slate-200">Workflow Title</label><input type="text" id="smTitleInput" class="w-full input-field rounded-lg p-2 mt-1"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="font-semibold text-slate-200">Domain</label><select id="smCategorySelect" class="w-full input-field rounded-lg p-2 mt-1"></select></div>
+        <div><label class="font-semibold text-slate-200">Pathway</label><select id="smPathwaySelect" class="w-full input-field rounded-lg p-2 mt-1"><option value="">Standalone</option></select></div>
+      </div>
+      <div><label class="font-semibold text-slate-200">Description</label><textarea id="smDescInput" class="w-full input-field rounded-lg p-2 mt-1 h-16"></textarea></div>
+      <div class="flex gap-2 pt-2 border-t border-[#1e3f66]">
+        <button onclick="closeScenarioMetaModal()" class="flex-1 py-2 bg-[#112542] text-slate-200 font-semibold rounded-lg">Cancel</button>
+        <button onclick="saveScenarioMetaSubmit()" class="flex-1 py-2 bg-cyan-600 text-white font-bold rounded-lg">Save &amp; Open Storyboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: ANALYTICS -->
+  <div id="analyticsModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-2xl rounded-2xl p-6 space-y-4 text-xs border border-[#1e3f66] shadow-2xl">
+      <div class="flex justify-between items-center border-b border-[#1e3f66] pb-2">
+        <h3 class="font-tech text-emerald-300 font-bold text-sm">Simulation Telemetry &amp; Missed Hotspots</h3>
+        <button onclick="closeAnalyticsModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="analyticsContentArea" class="space-y-4">Loading...</div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: CONFIRM DIALOG -->
+  <div id="confirmDialogModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="glass-panel w-full max-w-sm rounded-2xl p-5 space-y-4 text-xs border border-rose-500/40 shadow-2xl text-center">
+      <h4 class="text-sm font-bold text-white">Confirm Action</h4>
+      <p id="confirmDialogMessage" class="text-xs text-slate-300"></p>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeConfirmDialog()" class="flex-1 py-2 bg-[#112542] text-slate-200 font-semibold rounded-lg">Cancel</button>
+        <button onclick="executeConfirmDialogAction()" class="flex-1 py-2 bg-rose-600 text-white font-bold rounded-lg">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="fixed bottom-6 left-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    var urlParams = new URLSearchParams(window.location.search);
+    var simState = {
+      userEmail: '',
+      userRole: 'End User',
+      scenarioId: urlParams.get('scenario') || '',
+      mode: 'test',
+      voiceEnabled: true,
+      allScenarios: [],
+      domains: [],
+      pathways: [],
+      settings: {},
+      currentScenario: null,
+      currentStepIndex: 0,
+      score: 0,
+      maxScore: 0,
+      showMeTimer: null,
+      activeAudio: null,
+      pendingConfirmCallback: null,
+      sbScreens: [],
+      sbActiveScreenIdx: 0,
+      sbActiveStepIdx: 0
+    };
+
+    function escapeHtml(str) {
+      return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      var trimmed = url.trim();
+      if (/^(https?:\/\/|\/api\/media\/|blob:)/i.test(trimmed)) return trimmed;
+      return '';
+    }
+
+    var backendBridge = {
+      call: function(fnName, args) {
+        return fetch('/api/rpc', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ fnName: fnName, args: args || [] })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(payload) {
+          if (payload.error) throw new Error(payload.error);
+          return payload.result;
+        });
+      }
+    };
+
+    window.onload = function() {
+      if (window.lucide) lucide.createIcons();
+      document.getElementById('adminStudioControls').style.display = 'none';
+      document.getElementById('roleBadge').innerText = 'Trainee Mode';
+
+      backendBridge.call('getUserRole').then(function(user) {
+        if (user && user.email) {
+          simState.userEmail = user.email;
+          simState.userRole = user.role || 'End User';
+        }
+        document.getElementById('simUserLabel').innerText = simState.userEmail + ' (' + simState.userRole + ')';
+        var isAdmin = (simState.userRole === 'Admin');
+        document.getElementById('adminStudioControls').style.display = isAdmin ? 'flex' : 'none';
+        document.getElementById('roleBadge').innerText = isAdmin ? 'Admin Studio' : 'Trainee Mode';
+
+        bootstrapSimulator();
+        setupStoryboardCanvasDrawing();
+        setupClipboardImagePaste();
+        setupWhatIfHoverListeners();
+      }).catch(function(err) {
+        showToast('Authentication notice: ' + (err.message || err), 'error');
+      });
+    };
+
+    function bootstrapSimulator() {
+      backendBridge.call('getSimulatorBootstrapData').then(function(data) {
+        simState.allScenarios = data.scenarios || [];
+        simState.domains = data.domains || ['Clerical & Registration', 'Technologists', 'Radiologists', 'Imaging IT & PACS Administration'];
+        simState.pathways = data.pathways || [];
+        simState.settings = data.settings || {};
+
+        var sel = document.getElementById('scenarioSelect');
+        sel.innerHTML = simState.allScenarios.map(function(s) {
+          return '<option value="' + escapeHtml(s.id) + '" class="bg-[#0f213b] text-white">' + escapeHtml(s.title) + '</option>';
+        }).join('');
+
+        var target = simState.allScenarios.find(function(s) { return s.id === simState.scenarioId; }) || simState.allScenarios[0];
+        if (target) switchScenario(target.id);
+      }).catch(function(err) {
+        showToast('Failed to load simulator workflows: ' + (err.message || err), 'error');
+      });
+    }
+
+    function switchScenario(scenarioId) {
+      if (simState.showMeTimer) clearTimeout(simState.showMeTimer);
+      stopActiveNarration();
+      simState.scenarioId = scenarioId;
+      document.getElementById('scenarioSelect').value = scenarioId;
+      simState.currentScenario = simState.allScenarios.find(function(s) { return s.id === scenarioId; });
+      if (!simState.currentScenario) return;
+
+      simState.currentStepIndex = 0;
+      simState.score = 0;
+      simState.maxScore = (simState.currentScenario.steps || []).length * 10;
+      document.getElementById('panelScenarioTitle').innerText = simState.currentScenario.title;
+      renderCurrentStep();
+    }
+
+    function renderStageBackground(step) {
+      var viewportBox = document.getElementById('mediaViewportBox');
+      var img = document.getElementById('stageImg');
+      var vid = document.getElementById('stageVideo');
+      var shell = document.getElementById('stageMockShell');
+
+      viewportBox.classList.add('hidden');
+      img.classList.add('hidden');
+      vid.classList.add('hidden');
+      shell.classList.add('hidden');
+
+      var bgType = step.bgType || 'shell_emr';
+      var url = step.bgMediaUrl || '';
+      var hasCustomMedia = (bgType === 'upload_image' || bgType === 'upload_video') && url.trim().length > 0;
+
+      if (hasCustomMedia) {
+        viewportBox.classList.remove('hidden');
+        if (bgType === 'upload_video') {
+          vid.src = url;
+          vid.classList.remove('hidden');
+        } else {
+          img.src = url;
+          img.classList.remove('hidden');
+        }
+        return true;
+      }
+
+      shell.classList.remove('hidden');
+      var btnContainer = document.getElementById('shellDynamicActionButtons');
+      btnContainer.innerHTML = '';
+      (step.choices || []).forEach(function(ch, idx) {
+        var btn = document.createElement('button');
+        var isGuided = (simState.mode === 'show' && ch.isCorrect);
+        btn.className = isGuided
+          ? 'shell-action-btn px-3.5 py-2 rounded-lg bg-amber-500 text-black text-xs font-extrabold ring-4 ring-amber-400/50 shadow-lg'
+          : (idx === 0 ? 'shell-action-btn px-3.5 py-2 rounded-lg bg-[#005A9C] text-white text-xs font-bold' : 'shell-action-btn px-3.5 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold');
+        btn.innerText = ch.text;
+        btn.setAttribute('data-whatif', ch.whatif || ch.feedback || ch.text);
+        if (ch.isCorrect) btn.dataset.isCorrectTarget = 'true';
+        btn.onclick = function() { if (simState.mode !== 'whatif') executeChoice(ch); };
+        btnContainer.appendChild(btn);
+      });
+      return false;
+    }
+
+    function triggerShellActionKeyword(keyword) {
+      var step = simState.currentScenario && simState.currentScenario.steps[simState.currentStepIndex];
+      if (!step) return;
+      var matched = (step.choices || []).find(function(c) { return c.text.toLowerCase().indexOf(keyword) !== -1; });
+      if (matched) executeChoice(matched);
+    }
+
+    function renderCurrentStep() {
+      var sc = simState.currentScenario;
+      if (!sc || !sc.steps || !sc.steps.length) return;
+      var step = sc.steps[simState.currentStepIndex];
+      if (!step) return renderTerminalEvaluation();
+
+      document.getElementById('panelStepView').classList.remove('hidden');
+      document.getElementById('panelTerminalView').classList.add('hidden');
+      document.getElementById('screenIndicatorBadge').innerText = 'Screen ' + ((step.screenIndex || 0) + 1);
+      document.getElementById('stepCounterBadge').innerText = 'Step ' + (simState.currentStepIndex + 1) + '/' + sc.steps.length;
+      document.getElementById('panelPrompt').innerHTML = step.prompt;
+
+      var hasCustomMedia = renderStageBackground(step);
+      var hotspotLayer = document.getElementById('hotspotLayer');
+      hotspotLayer.innerHTML = '';
+      var choicesBox = document.getElementById('panelChoices');
+      choicesBox.innerHTML = '';
+      var fbBox = document.getElementById('panelFeedback');
+      fbBox.classList.add('hidden');
+
+      var correctChoice = null;
+      (step.choices || []).forEach(function(ch, idx) {
+        if (ch.isCorrect) correctChoice = ch;
+        var card = document.createElement('div');
+        card.className = 'p-2.5 bg-[#081426] hover:bg-[#112542] border border-[#1e3f66] hover:border-cyan-400 rounded-xl cursor-pointer text-xs text-slate-100 transition flex items-center justify-between gap-2';
+        card.innerHTML = '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#0f213b] text-cyan-300 font-mono text-[10px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span><span>' + ch.text + '</span></div><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>';
+        card.setAttribute('data-whatif', ch.whatif || ch.feedback || ch.text);
+        card.onclick = function() { executeChoice(ch); };
+        choicesBox.appendChild(card);
+
+        if (hasCustomMedia && ch.hotspot && typeof ch.hotspot.xPct === 'number') {
+          var h = document.createElement('div');
+          h.className = 'runtime-hotspot';
+          h.style.left = ch.hotspot.xPct + '%';
+          h.style.top = ch.hotspot.yPct + '%';
+          h.style.width = ch.hotspot.wPct + '%';
+          h.style.height = ch.hotspot.hPct + '%';
+          h.innerHTML = '<span class="hotspot-badge">' + (idx + 1) + '</span>';
+          if (ch.isCorrect) h.dataset.isCorrectTarget = 'true';
+          h.setAttribute('data-whatif', ch.whatif || ch.text);
+          h.onclick = function(e) { e.stopPropagation(); if (simState.mode !== 'whatif') executeChoice(ch); };
+          hotspotLayer.appendChild(h);
+        }
+      });
+
+      if (window.lucide) lucide.createIcons();
+
+      if (simState.mode === 'show') {
+        playGuidedNarration(step.prompt);
+        if (correctChoice) {
+          fbBox.classList.remove('hidden');
+          fbBox.className = 'p-3 rounded-xl text-xs font-medium border bg-amber-950/60 border-amber-400/50 text-amber-200';
+          fbBox.innerHTML = '<strong>Guided Show Me:</strong> Watch the highlighted target. Recommended action: <em>' + correctChoice.text + '</em>';
+          simState.showMeTimer = setTimeout(function() { executeChoice(correctChoice); }, 5500);
+        }
+      } else if (simState.mode === 'try') {
+        playGuidedNarration(step.prompt);
+      }
+    }
+
+    function executeChoice(ch) {
+      if (simState.mode === 'whatif') return;
+      if (simState.showMeTimer) clearTimeout(simState.showMeTimer);
+
+      var step = simState.currentScenario.steps[simState.currentStepIndex];
+      backendBridge.call('submitScenarioDecisionStep', [simState.userEmail, simState.scenarioId, step.id, ch.id]).then(function(res) {
+        if (simState.mode === 'test' && res.isCorrect) simState.score += (res.scoreAwarded || 10);
+        var fbBox = document.getElementById('panelFeedback');
+        fbBox.classList.remove('hidden');
+        fbBox.className = res.isCorrect
+          ? 'p-3 rounded-xl text-xs font-medium border bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+          : 'p-3 rounded-xl text-xs font-medium border bg-rose-950/60 border-rose-500/40 text-rose-200';
+        fbBox.innerHTML = (res.isCorrect ? '<strong>✓ Verified:</strong> ' : '<strong>✗ Deviation:</strong> ') + res.feedback;
+
+        setTimeout(function() {
+          if (!res.isCorrect && simState.mode === 'try') return;
+          if (res.isTerminal || simState.currentStepIndex >= simState.currentScenario.steps.length - 1) renderTerminalEvaluation();
+          else { simState.currentStepIndex++; renderCurrentStep(); }
+        }, 1500);
+      });
+    }
+
+    function renderTerminalEvaluation() {
+      var pct = simState.maxScore > 0 ? Math.round((simState.score / simState.maxScore) * 100) : 100;
+      var passed = (simState.mode !== 'test') ? true : (pct >= 85);
+      if (simState.mode === 'test') {
+        backendBridge.call('submitSimulatorFinalResult', [simState.userEmail, simState.scenarioId, pct, passed]);
+      }
+
+      document.getElementById('panelStepView').classList.add('hidden');
+      var terminal = document.getElementById('panelTerminalView');
+      terminal.classList.remove('hidden');
+      terminal.innerHTML =
+        '<h3 class="text-sm font-bold text-white">' + (passed ? 'Workflow Accredited' : 'Retake Recommended') + '</h3>' +
+        (simState.mode === 'test' ? '<div class="font-mono text-xl font-bold ' + (passed ? 'text-emerald-400' : 'text-rose-400') + '">' + pct + '% Evaluation Score</div>' : '') +
+        '<p class="text-xs text-slate-300">Telemetry saved to Cloud Firestore.</p>' +
+        '<div class="flex gap-2 pt-2"><button onclick="switchScenario(\'' + simState.scenarioId + '\')" class="flex-1 py-1.5 bg-[#112542] text-slate-200 font-bold text-xs rounded-lg">Restart</button><button onclick="exitSimulation()" class="flex-1 py-1.5 bg-cyan-600 text-white font-bold text-xs rounded-lg">Return to Hub</button></div>';
+    }
+
+    function setMode(mode) {
+      simState.mode = mode;
+      if (simState.showMeTimer) clearTimeout(simState.showMeTimer);
+      stopActiveNarration();
+      document.querySelectorAll('.sim-header button[id^="mode-"]').forEach(function(b) {
+        b.className = 'px-2.5 py-0.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+      });
+      var activeBtn = document.getElementById('mode-' + mode);
+      if (activeBtn) activeBtn.className = (mode === 'test') ? 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-500 text-black shadow' : 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-cyan-600 text-white shadow';
+      document.getElementById('btnHintPulse').classList.toggle('hidden', mode !== 'try');
+      document.getElementById('panelModeBadge').innerText = mode.toUpperCase() + ' MODE';
+      document.body.className = 'mode-' + mode + '-me';
+      renderCurrentStep();
+    }
+
+    function pulseHintInTryMode() {
+      var target = document.querySelector('[data-is-correct-target="true"]');
+      if (!target) return showToast('Review the choices in the decision card.', 'info');
+      target.style.outline = '3px solid #22d3ee';
+      target.style.boxShadow = '0 0 18px rgba(34, 211, 238, 0.85)';
+      showToast('Target control highlighted!', 'info');
+    }
+
+    /* Multi-Image Storyboard Studio */
+    function openStoryboardBuilderModal() {
+      var sc = simState.currentScenario;
+      if (!sc) return;
+      var screens = [];
+      var screenMap = {};
+
+      (sc.steps || []).forEach(function(st) {
+        var key = st.screenId || ((st.bgType || 'shell_emr') + '::' + (st.bgMediaUrl || 'default'));
+        if (!screenMap[key]) {
+          screenMap[key] = {
+            screenId: st.screenId || ('scr_' + screens.length + '_' + Date.now()),
+            title: st.screenTitle || 'Screen ' + (screens.length + 1),
+            bgType: st.bgType || 'shell_emr',
+            bgMediaUrl: st.bgMediaUrl || '',
+            steps: []
+          };
+          screens.push(screenMap[key]);
+        }
+        var ok = (st.choices || []).find(function(c) { return c.isCorrect; }) || (st.choices || [])[0] || {};
+        var err = (st.choices || []).find(function(c) { return !c.isCorrect; }) || {};
+        screenMap[key].steps.push({
+          id: st.id,
+          prompt: st.prompt || '',
+          correctText: ok.text || 'Complete Step',
+          feedback: ok.feedback || 'Verified!',
+          distractorText: err.text || '',
+          whatif: ok.whatif || '',
+          hotspot: ok.hotspot || null
+        });
+      });
+
+      if (!screens.length) {
+        screens.push({
+          screenId: 'scr_0_' + Date.now(),
+          title: 'Screen 1',
+          bgType: 'shell_emr',
+          bgMediaUrl: '',
+          steps: [{ id: 'step_' + Date.now(), prompt: 'Step 1: Click target button.', correctText: 'Verify & Proceed', feedback: 'Verified!', distractorText: '', whatif: '', hotspot: null }]
+        });
+      }
+
+      simState.sbScreens = screens;
+      simState.sbActiveScreenIdx = 0;
+      simState.sbActiveStepIdx = 0;
+      document.getElementById('storyboardBuilderModal').classList.remove('hidden');
+      renderStoryboardBuilder();
+    }
+
+    function closeStoryboardBuilderModal() {
+      document.getElementById('storyboardBuilderModal').classList.add('hidden');
+    }
+
+    function renderStoryboardBuilder() {
+      var screens = simState.sbScreens;
+      var activeScrIdx = Math.min(simState.sbActiveScreenIdx, Math.max(0, screens.length - 1));
+      simState.sbActiveScreenIdx = activeScrIdx;
+      var activeScr = screens[activeScrIdx];
+
+      document.getElementById('sbScreenCountBadge').innerText = screens.length + ' Screen(s)';
+      document.getElementById('sbScreensList').innerHTML = screens.map(function(scr, idx) {
+        var isSel = (idx === activeScrIdx);
+        var thumb = (scr.bgType === 'upload_image' && scr.bgMediaUrl)
+          ? '<img src="' + scr.bgMediaUrl + '" class="w-12 h-9 object-cover rounded border border-[#1e3f66] shrink-0">'
+          : '<div class="w-12 h-9 rounded bg-[#0b192e] border border-[#1e3f66] flex items-center justify-center text-cyan-400 shrink-0"><i data-lucide="monitor" class="w-4 h-4"></i></div>';
+        return '<div onclick="selectStoryboardScreen(' + idx + ')" class="p-2 rounded-xl border cursor-pointer transition flex items-center justify-between gap-2 ' + (isSel ? 'bg-cyan-600/25 border-cyan-400 text-white' : 'bg-[#0b192e] border-[#1e3f66] text-slate-300') + '">' +
+          '<div class="flex items-center gap-2 min-w-0">' + thumb + '<div class="min-w-0"><div class="font-bold text-[11px] truncate">Screen ' + (idx + 1) + '</div><div class="text-[10px] font-mono text-cyan-300">' + scr.steps.length + ' step(s)</div></div></div>' +
+          (screens.length > 1 ? '<button type="button" onclick="event.stopPropagation(); removeStoryboardScreen(' + idx + ')" class="text-rose-400 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>' : '') +
+        '</div>';
+      }).join('');
+
+      document.getElementById('sbActiveScreenLabel').innerText = 'Screen ' + (activeScrIdx + 1) + ' of ' + screens.length;
+      var prevImg = document.getElementById('sbPreviewImg');
+      var prevShell = document.getElementById('sbPreviewShellPlaceholder');
+      var overlay = document.getElementById('sbPreviewHotspotsOverlay');
+
+      if (activeScr.bgType === 'upload_image' && activeScr.bgMediaUrl) {
+        prevImg.src = activeScr.bgMediaUrl;
+        prevImg.classList.remove('hidden');
+        prevShell.classList.add('hidden');
+      } else {
+        prevImg.classList.add('hidden');
+        prevShell.classList.remove('hidden');
+      }
+
+      var activeStepIdx = Math.min(simState.sbActiveStepIdx, Math.max(0, activeScr.steps.length - 1));
+      simState.sbActiveStepIdx = activeStepIdx;
+
+      overlay.innerHTML = activeScr.steps.map(function(st, sIdx) {
+        if (!st.hotspot || typeof st.hotspot.xPct !== 'number') return '';
+        var isCur = (sIdx === activeStepIdx);
+        return '<div style="left:' + st.hotspot.xPct + '%;top:' + st.hotspot.yPct + '%;width:' + st.hotspot.wPct + '%;height:' + st.hotspot.hPct + '%;" class="absolute rounded-md pointer-events-none ' + (isCur ? 'border-2 border-amber-400 bg-amber-400/30' : 'border border-cyan-400/60 bg-cyan-400/15') + '">' +
+          '<span class="hotspot-badge" style="background:' + (isCur ? '#f59e0b' : '#0891b2') + ';color:' + (isCur ? '#000' : '#fff') + ';">' + (sIdx + 1) + '</span></div>';
+      }).join('');
+
+      document.getElementById('sbScreenStepsTabs').innerHTML = activeScr.steps.map(function(st, sIdx) {
+        var isCur = (sIdx === activeStepIdx);
+        return '<button type="button" onclick="selectStoryboardStep(' + sIdx + ')" class="px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold ' + (isCur ? 'bg-emerald-600 text-white' : 'bg-[#0b192e] text-slate-300 border border-[#1e3f66]') + '">Step ' + (activeScrIdx + 1) + '.' + (sIdx + 1) + '</button>';
+      }).join('');
+
+      var st = activeScr.steps[activeStepIdx];
+      document.getElementById('sbEditingStepHeading').innerText = 'Editing Step ' + (activeScrIdx + 1) + '.' + (activeStepIdx + 1);
+      document.getElementById('sbStepPromptInput').value = st.prompt || '';
+      document.getElementById('sbStepCorrectActionInput').value = st.correctText || '';
+      document.getElementById('sbStepFeedbackInput').value = st.feedback || '';
+      document.getElementById('sbStepDistractorInput').value = st.distractorText || '';
+      document.getElementById('sbStepWhatIfInput').value = st.whatif || '';
+      document.getElementById('sbStepCoordsBadge').innerText = st.hotspot ? ('X:' + st.hotspot.xPct + '% Y:' + st.hotspot.yPct + '%') : 'Not set (drag on image)';
+
+      var totalSteps = screens.reduce(function(acc, s) { return acc + s.steps.length; }, 0);
+      document.getElementById('sbTotalSummaryText').innerText = 'Total: ' + screens.length + ' Screen(s) • ' + totalSteps + ' Step(s)';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function selectStoryboardScreen(idx) { simState.sbActiveScreenIdx = idx; simState.sbActiveStepIdx = 0; renderStoryboardBuilder(); }
+    function selectStoryboardStep(idx) { simState.sbActiveStepIdx = idx; renderStoryboardBuilder(); }
+
+    function addStepToActiveScreen() {
+      var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+      if (!scr) return;
+      scr.steps.push({ id: 'step_' + Date.now(), prompt: 'Next action on this screen...', correctText: 'Continue', feedback: 'Verified!', distractorText: '', whatif: '', hotspot: null });
+      simState.sbActiveStepIdx = scr.steps.length - 1;
+      renderStoryboardBuilder();
+    }
+
+    function deleteSelectedStepFromScreen() {
+      var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+      if (!scr || scr.steps.length <= 1) return showToast('Each screen needs at least 1 step', 'error');
+      scr.steps.splice(simState.sbActiveStepIdx, 1);
+      simState.sbActiveStepIdx = Math.max(0, simState.sbActiveStepIdx - 1);
+      renderStoryboardBuilder();
+    }
+
+    function removeStoryboardScreen(idx) {
+      if (simState.sbScreens.length <= 1) return;
+      simState.sbScreens.splice(idx, 1);
+      simState.sbActiveScreenIdx = Math.max(0, simState.sbActiveScreenIdx - 1);
+      simState.sbActiveStepIdx = 0;
+      renderStoryboardBuilder();
+    }
+
+    function addBuiltInShellScreen() {
+      simState.sbScreens.push({
+        screenId: 'scr_' + Date.now(),
+        title: 'Built-In Clinical Shell',
+        bgType: 'shell_ris',
+        bgMediaUrl: '',
+        steps: [{ id: 'step_' + Date.now(), prompt: 'Verify order details.', correctText: 'Verify & Broadcast', feedback: 'Verified!', distractorText: '', whatif: '', hotspot: null }]
+      });
+      simState.sbActiveScreenIdx = simState.sbScreens.length - 1;
+      simState.sbActiveStepIdx = 0;
+      renderStoryboardBuilder();
+    }
+
+    function syncActiveStepField(field, value) {
+      var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+      if (scr && scr.steps[simState.sbActiveStepIdx]) scr.steps[simState.sbActiveStepIdx][field] = value;
+    }
+
+    function clearSelectedStepHotspot() {
+      var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+      if (scr && scr.steps[simState.sbActiveStepIdx]) { scr.steps[simState.sbActiveStepIdx].hotspot = null; renderStoryboardBuilder(); }
+    }
+
+    async function handleStoryboardMultiImageUpload(e) {
+      var files = Array.from((e.target && e.target.files) || []);
+      if (!files.length) return;
+      await uploadImageFilesToGcs(files);
+      e.target.value = '';
+    }
+
+    function setupClipboardImagePaste() {
+      document.addEventListener('paste', async function(e) {
+        var modal = document.getElementById('storyboardBuilderModal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        var items = (e.clipboardData && e.clipboardData.items) || [];
+        var imageFiles = [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image/') === 0) {
+            var f = items[i].getAsFile();
+            if (f) imageFiles.push(f);
+          }
+        }
+        if (imageFiles.length > 0) {
+          e.preventDefault();
+          await uploadImageFilesToGcs(imageFiles);
+        }
+      });
+    }
+
+    async function uploadImageFilesToGcs(files) {
+      var banner = document.getElementById('sbUploadProgressBanner');
+      banner.classList.remove('hidden');
+
+      for (var i = 0; i < files.length; i++) {
+        var file = files[i];
+        banner.innerText = 'Streaming image ' + (i + 1) + ' of ' + files.length + ' to GCS...';
+        try {
+          var formData = new FormData();
+          formData.append('folder', 'simulator_screens');
+          formData.append('file', file, file.name || ('screenshot_' + Date.now() + '.png'));
+
+          var resp = await fetch('/api/upload-media', { method: 'POST', body: formData });
+          var uploaded = await resp.json();
+          if (uploaded.error) throw new Error(uploaded.error);
+
+          var curScr = simState.sbScreens[simState.sbActiveScreenIdx];
+          if (simState.sbScreens.length === 1 && !curScr.bgMediaUrl && curScr.steps.length === 1 && !curScr.steps[0].hotspot) {
+            curScr.bgType = 'upload_image';
+            curScr.bgMediaUrl = uploaded.url;
+            curScr.title = file.name || 'Screenshot 1';
+          } else {
+            simState.sbScreens.push({
+              screenId: 'scr_' + Date.now() + '_' + i,
+              title: file.name || ('Screenshot ' + (simState.sbScreens.length + 1)),
+              bgType: 'upload_image',
+              bgMediaUrl: uploaded.url,
+              steps: [{ id: 'step_' + Date.now() + '_' + i, prompt: 'Click the target button on this screen.', correctText: 'Click Target Control', feedback: 'Verified!', distractorText: '', whatif: '', hotspot: null }]
+            });
+            simState.sbActiveScreenIdx = simState.sbScreens.length - 1;
+            simState.sbActiveStepIdx = 0;
+          }
+          renderStoryboardBuilder();
+        } catch (err) {
+          showToast('Upload error: ' + err.message, 'error');
+        }
+      }
+
+      banner.classList.add('hidden');
+      showToast('Uploaded ' + files.length + ' screenshot(s)!', 'success');
+    }
+
+    function setupStoryboardCanvasDrawing() {
+      var overlay = document.getElementById('sbPreviewHotspotsOverlay');
+      var dragBox = document.getElementById('sbPreviewDragBox');
+      var startX = 0, startY = 0, dragging = false;
+
+      overlay.addEventListener('mousedown', function(e) {
+        var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+        if (!scr || scr.bgType !== 'upload_image' || !scr.bgMediaUrl) return;
+        dragging = true;
+        var rect = overlay.getBoundingClientRect();
+        startX = e.clientX - rect.left;
+        startY = e.clientY - rect.top;
+        dragBox.style.left = startX + 'px';
+        dragBox.style.top = startY + 'px';
+        dragBox.style.width = '0px';
+        dragBox.style.height = '0px';
+        dragBox.classList.remove('hidden');
+      });
+
+      window.addEventListener('mousemove', function(e) {
+        if (!dragging) return;
+        var rect = overlay.getBoundingClientRect();
+        var curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        var curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+        dragBox.style.left = Math.min(curX, startX) + 'px';
+        dragBox.style.top = Math.min(curY, startY) + 'px';
+        dragBox.style.width = Math.abs(curX - startX) + 'px';
+        dragBox.style.height = Math.abs(curY - startY) + 'px';
+      });
+
+      window.addEventListener('mouseup', function(e) {
+        if (!dragging) return;
+        dragging = false;
+        dragBox.classList.add('hidden');
+        var rect = overlay.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+        var curX = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
+        var curY = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
+        var w = Math.max(18, Math.abs(curX - startX));
+        var h = Math.max(16, Math.abs(curY - startY));
+        var x = Math.min(curX, startX);
+        var y = Math.min(curY, startY);
+
+        var scr = simState.sbScreens[simState.sbActiveScreenIdx];
+        if (scr && scr.steps[simState.sbActiveStepIdx]) {
+          scr.steps[simState.sbActiveStepIdx].hotspot = {
+            xPct: Math.round((x / rect.width) * 1000) / 10,
+            yPct: Math.round((y / rect.height) * 1000) / 10,
+            wPct: Math.round((w / rect.width) * 1000) / 10,
+            hPct: Math.round((h / rect.height) * 1000) / 10
+          };
+          renderStoryboardBuilder();
+          showToast('Target hotspot placed!', 'success');
+        }
+      });
+    }
+
+    function saveStoryboardWorkflowSubmit() {
+      var sc = simState.currentScenario;
+      if (!sc) return;
+      var flattenedSteps = [];
+      simState.sbScreens.forEach(function(scr, scrIdx) {
+        scr.steps.forEach(function(st, stIdx) {
+          var choices = [];
+          if (st.distractorText && st.distractorText.trim()) {
+            choices.push({ id: 'ch_err_' + scrIdx + '_' + stIdx, text: st.distractorText.trim(), isCorrect: false, feedback: 'Protocol deviation.', hotspot: null });
+          }
+          choices.push({
+            id: 'ch_ok_' + scrIdx + '_' + stIdx,
+            text: (st.correctText || 'Complete Step').trim(),
+            isCorrect: true,
+            feedback: (st.feedback || 'Verified!').trim(),
+            whatif: (st.whatif || '').trim(),
+            hotspot: st.hotspot || null
+          });
+          flattenedSteps.push({
+            id: st.id || ('step_' + scrIdx + '_' + stIdx + '_' + Date.now()),
+            screenId: scr.screenId,
+            screenIndex: scrIdx,
+            screenTitle: scr.title,
+            prompt: st.prompt,
+            bgType: scr.bgType,
+            bgMediaUrl: scr.bgMediaUrl,
+            choices: choices
+          });
+        });
+      });
+
+      for (var i = 0; i < flattenedSteps.length; i++) {
+        var nextId = (i + 1 < flattenedSteps.length) ? flattenedSteps[i + 1].id : null;
+        flattenedSteps[i].choices.forEach(function(ch) {
+          ch.nextStepId = ch.isCorrect ? nextId : flattenedSteps[i].id;
+          ch.isTerminal = ch.isCorrect && !nextId;
+        });
+      }
+
+      sc.steps = flattenedSteps;
+      backendBridge.call('saveDecisionScenario', [sc]).then(function(updated) {
+        simState.allScenarios = updated;
+        closeStoryboardBuilderModal();
+        switchScenario(sc.id);
+        showToast('Multi-image workflow published!', 'success');
+      });
+    }
+
+    function openHowToGuideModal() {
+      switchGuideTab(simState.userRole === 'Admin' ? 'admin' : 'user');
+      document.getElementById('howToGuideModal').classList.remove('hidden');
+    }
+    function closeHowToGuideModal() { document.getElementById('howToGuideModal').classList.add('hidden'); }
+    function switchGuideTab(who) {
+      document.getElementById('guide-panel-user').classList.toggle('hidden', who !== 'user');
+      document.getElementById('guide-panel-admin').classList.toggle('hidden', who !== 'admin');
+    }
+
+    function toggleVoiceNarration() {
+      simState.voiceEnabled = !simState.voiceEnabled;
+      if (!simState.voiceEnabled) stopActiveNarration();
+      showToast('Voice guidance ' + (simState.voiceEnabled ? 'enabled' : 'muted'), 'info');
+    }
+
+    function stopActiveNarration() {
+      if (simState.activeAudio) { simState.activeAudio.pause(); simState.activeAudio = null; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function playGuidedNarration(text) {
+      if (!simState.voiceEnabled || !text) return;
+      stopActiveNarration();
+      backendBridge.call('synthesizeSimulatorVoice', [text, 'en-US-Journey-F']).then(function(dataUri) {
+        if (!simState.voiceEnabled) return;
+        simState.activeAudio = new Audio(dataUri);
+        simState.activeAudio.play().catch(function() {});
+      }).catch(function() {});
+    }
+
+    function openScenarioMetaModal() {
+      document.getElementById('smCategorySelect').innerHTML = simState.domains.map(function(d) { return '<option value="' + d + '">' + d + '</option>'; }).join('');
+      document.getElementById('smPathwaySelect').innerHTML = '<option value="">Standalone</option>' + simState.pathways.map(function(p) { return '<option value="' + p.id + '">' + p.title + '</option>'; }).join('');
+      document.getElementById('smTitleInput').value = '';
+      document.getElementById('smDescInput').value = '';
+      document.getElementById('scenarioMetaModal').classList.remove('hidden');
+    }
+    function closeScenarioMetaModal() { document.getElementById('scenarioMetaModal').classList.add('hidden'); }
+
+    function saveScenarioMetaSubmit() {
+      var title = document.getElementById('smTitleInput').value.trim();
+      if (!title) return showToast('Workflow title required', 'error');
+      var payload = {
+        id: 'sc_' + Date.now(),
+        title: title,
+        category: document.getElementById('smCategorySelect').value,
+        pathwayId: document.getElementById('smPathwaySelect').value,
+        description: document.getElementById('smDescInput').value.trim(),
+        steps: []
+      };
+      backendBridge.call('saveDecisionScenario', [payload]).then(function(updated) {
+        simState.allScenarios = updated;
+        closeScenarioMetaModal();
+        bootstrapSimulator();
+        setTimeout(function() { switchScenario(payload.id); openStoryboardBuilderModal(); }, 300);
+      });
+    }
+
+    function promptDeleteCurrentScenario() {
+      if (!simState.currentScenario) return;
+      document.getElementById('confirmDialogMessage').textContent = 'Delete workflow "' + simState.currentScenario.title + '"?';
+      simState.pendingConfirmCallback = function() {
+        backendBridge.call('deleteDecisionScenario', [simState.scenarioId]).then(function() { bootstrapSimulator(); showToast('Workflow deleted', 'info'); });
+      };
+      document.getElementById('confirmDialogModal').classList.remove('hidden');
+    }
+    function closeConfirmDialog() { document.getElementById('confirmDialogModal').classList.add('hidden'); }
+    function executeConfirmDialogAction() { var cb = simState.pendingConfirmCallback; closeConfirmDialog(); if (cb) cb(); }
+
+    function openAnalyticsModal() {
+      document.getElementById('analyticsModal').classList.remove('hidden');
+      backendBridge.call('getSimulatorAnalytics').then(function(stats) {
+        document.getElementById('analyticsContentArea').innerHTML =
+          '<div class="grid grid-cols-2 gap-3"><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">Total Interactions</div><div class="text-xl font-extrabold text-white mt-1">' + stats.totalAttempts + '</div></div><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">First-Attempt Accuracy</div><div class="text-xl font-extrabold text-emerald-400 mt-1">' + stats.accuracyRate + '%</div></div></div>';
+      });
+    }
+    function closeAnalyticsModal() { document.getElementById('analyticsModal').classList.add('hidden'); }
+
+    function setupWhatIfHoverListeners() {
+      var tooltip = document.getElementById('whatifTooltip');
+      document.addEventListener('mouseover', function(e) {
+        if (simState.mode !== 'whatif') return;
+        var target = e.target.closest('[data-whatif]');
+        if (!target) return;
+        tooltip.innerHTML = '<strong class="text-purple-300 block mb-1">Downstream Clinical Impact:</strong>' + target.getAttribute('data-whatif');
+        tooltip.style.display = 'block';
+        tooltip.style.left = Math.min(window.innerWidth - 300, e.clientX + 14) + 'px';
+        tooltip.style.top = Math.min(window.innerHeight - 100, e.clientY + 14) + 'px';
+      });
+      document.addEventListener('mouseout', function(e) { if (e.target.closest('[data-whatif]')) tooltip.style.display = 'none'; });
+    }
+
+    function showToast(msg, type) {
+      var container = document.getElementById('toastContainer');
+      var borderCol = (type === 'error') ? 'border-rose-500 text-rose-200' : (type === 'success' ? 'border-emerald-400 text-emerald-200' : 'border-cyan-400 text-cyan-200');
+      var toast = document.createElement('div');
+      toast.className = 'glass-panel p-3 rounded-xl border-l-4 ' + borderCol + ' text-xs shadow-2xl pointer-events-auto';
+      toast.textContent = msg;
+      container.appendChild(toast);
+      setTimeout(function() { toast.remove(); }, 3500);
+    }
+
+    function exitSimulation() {
+      window.location.href = '/';
+    }
+  </script>
+</body>
+</html>

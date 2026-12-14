@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" role="img" aria-label="RADMANAGEMENT LLC Radiology Workflow Visual">
+  <defs>
+    <radialGradient id="gantryBeam" cx="28%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#7ef2ff" stop-opacity="0.48"/>
+      <stop offset="45%" stop-color="#2eaeb9" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0b1e36" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ringGlowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9cf5ff"/>
+      <stop offset="50%" stop-color="#38c3d6"/>
+      <stop offset="100%" stop-color="#19668c"/>
+    </linearGradient>
+    <filter id="glowStrong" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Subtle Technical Blueprint Grid -->
+  <g stroke="#5ce1ef" stroke-opacity="0.08" stroke-width="0.7">
+    <path d="M0 40 H640 M0 80 H640 M0 120 H640 M0 160 H640"/>
+    <path d="M40 0 V200 M80 0 V200 M120 0 V200 M160 0 V200 M200 0 V200 M240 0 V200 M280 0 V200 M320 0 V200 M360 0 V200 M400 0 V200 M440 0 V200 M480 0 V200 M520 0 V200 M560 0 V200 M600 0 V200"/>
+  </g>
+
+  <!-- Radial Ambient Glow Behind Holographic Gantry -->
+  <ellipse cx="170" cy="100" rx="150" ry="95" fill="url(#gantryBeam)"/>
+
+  <!-- Medical Plus Motifs -->
+  <g fill="#5ce1ef" opacity="0.28">
+    <path d="M44 48 H56 V36 H64 V48 H76 V56 H64 V68 H56 V56 H44 Z"/>
+    <path d="M58 142 H66 V134 H71 V142 H79 V147 H71 V155 H66 V147 H58 Z"/>
+  </g>
+
+  <!-- Glowing Tilted 3D Holographic CT Gantry Rings -->
+  <g filter="url(#glowStrong)" fill="none">
+    <ellipse cx="145" cy="100" rx="48" ry="82" stroke="url(#ringGlowGrad)" stroke-width="3.2" opacity="0.85"/>
+    <ellipse cx="145" cy="100" rx="34" ry="60" stroke="#7ef2ff" stroke-width="2.2" opacity="0.95"/>
+    <ellipse cx="145" cy="100" rx="22" ry="42" stroke="#5ce1ef" stroke-width="1.2" stroke-dasharray="10 5" opacity="0.75"/>
+    <!-- Light Beam Sweep -->
+    <line x1="78" y1="100" x2="215" y2="100" stroke="#9cf5ff" stroke-width="1.5" opacity="0.55"/>
+    <!-- Projected Axial Slice Stack -->
+    <ellipse cx="185" cy="106" rx="26" ry="38" stroke="#5ce1ef" stroke-width="1.1" opacity="0.35"/>
+    <ellipse cx="212" cy="112" rx="28" ry="36" stroke="#5ce1ef" stroke-width="1.3" opacity="0.5"/>
+  </g>
+
+  <!-- Axial Cross-Sectional CT Slice Graphic -->
+  <g transform="translate(245, 115)">
+    <ellipse cx="0" cy="0" rx="38" ry="32" fill="#0d2a47" fill-opacity="0.72" stroke="#7ef2ff" stroke-width="1.8"/>
+    <ellipse cx="0" cy="0" rx="31" ry="25" fill="none" stroke="#48d6e8" stroke-width="1" opacity="0.65"/>
+    <!-- Stylized Thoracic / Abdominal Organs Silhouette -->
+    <path d="M-20 -4 C-22 -14, -8 -18, 2 -12 C12 -18, 24 -12, 22 0 C20 12, 10 16, 0 11 C-10 16, -18 10, -20 -4 Z"
+          fill="#2eaeb9" fill-opacity="0.28" stroke="#7ef2ff" stroke-width="1.1"/>
+    <circle cx="0" cy="13" r="5" fill="#7ef2ff" fill-opacity="0.55"/>
+    <ellipse cx="-11" cy="-2" rx="7" ry="9" fill="#07182e" fill-opacity="0.65" stroke="#5ce1ef" stroke-width="0.9"/>
+    <ellipse cx="12" cy="-2" rx="8" ry="10" fill="#07182e" fill-opacity="0.65" stroke="#5ce1ef" stroke-width="0.9"/>
+    <!-- HUD Framing Bracket -->
+    <path d="M44 -36 H54 V-24 M44 36 H54 V24" fill="none" stroke="#6ce5f5" stroke-width="1.4" opacity="0.75"/>
+  </g>
+
+  <!-- Subtle ECG / Vitals Waveform Lines -->
+  <g fill="none" stroke="#5ce1ef" stroke-width="1.2" opacity="0.45">
+    <path d="M335 48 H372 L378 36 L384 58 L390 44 L396 48 H435"/>
+    <path d="M330 164 H358 L364 152 L370 176 L376 158 L382 164 H408"/>
+    <!-- Crosshair Reticle -->
+    <circle cx="426" cy="164" r="11" stroke-width="1.1"/>
+    <line x1="426" y1="148" x2="426" y2="180" stroke-width="0.9"/>
+    <line x1="410" y1="164" x2="442" y2="164" stroke-width="0.9"/>
+  </g>
+
+  <!-- Wireframe CT / MRI Scanner Gantry & Table (Right Edge) -->
+  <g transform="translate(460, 22)" fill="none" stroke="#7ef2ff" stroke-opacity="0.34" stroke-width="1.3">
+    <!-- Gantry Outer Housing -->
+    <ellipse cx="105" cy="72" rx="52" ry="62" fill="#0e2c4c" fill-opacity="0.35"/>
+    <ellipse cx="96" cy="72" rx="48" ry="58"/>
+    <ellipse cx="96" cy="72" rx="28" ry="34" stroke-opacity="0.52"/>
+    <ellipse cx="104" cy="72" rx="24" ry="29" stroke-opacity="0.28"/>
+    <!-- Scanner Base -->
+    <path d="M56 128 L142 128 L152 152 L48 152 Z" fill="#0d2948" fill-opacity="0.3"/>
+    <!-- Patient Table Extending Forward-Left -->
+    <path d="M88 94 L12 114 L26 126 L102 104 Z" fill="#16466b" fill-opacity="0.42" stroke-opacity="0.48"/>
+    <path d="M26 126 L26 154 L58 154 L72 116"/>
+    <line x1="12" y1="114" x2="12" y2="124"/>
+    <line x1="12" y1="124" x2="26" y2="134"/>
+  </g>
+</svg>
