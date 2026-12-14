@@ -1,7 +1,7 @@
 {
-  "name": "radmanagement-hub",
-  "version": "1.0.0",
-  "description": "RADMANAGEMENT LLC — Unified Radiology Enterprise Training Hub, Clinical Sandbox Studio & Media Recorder",
+  "name": "radtraining-hub",
+  "version": "2.0.0",
+  "description": "Radiology Management LLC — Radiology Enterprise Training Hub, Clinical Sandbox Studio & Media Recorder",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

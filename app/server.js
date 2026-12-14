@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * RADMANAGEMENT LLC — UNIFIED CLOUD RUN ENTERPRISE SERVER (server.js)
+ * RADIOLOGY MANAGEMENT LLC — RADIOLOGY ENTERPRISE TRAINING HUB (server.js)
  *
  * Consolidates:
  *   1. Radiology Enterprise Training Hub (/)
@@ -8,12 +8,13 @@
  *   3. Authenticated Media Upload & Private GCS Streaming (/api/upload-media, /api/media/*)
  *   4. Native Google Cloud Firestore v1 SDK (Shared Data Layer)
  *   5. Google Cloud Text-to-Speech & Gemini AI Endpoints
- *   6. Domain-Restricted IAP Authentication & Server-Side RBAC
+ *   6. App-Level Session Sign-In (Email/Password, Invite Activation, Optional Google SSO) & Server-Side RBAC
  * ============================================================================
  */
 
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 const path = require('path');
 const multer = require('multer');
 const { Firestore } = require('@google-cloud/firestore');
@@ -22,28 +23,37 @@ const textToSpeech = require('@google-cloud/text-to-speech');
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+app.set('trust proxy', true);
 
 // ============================================================================
 // 1. ENTERPRISE CONFIGURATION, SECURITY POLICY & GCP CLIENTS
 // ============================================================================
 
 const CONFIG = {
-  GCP_PROJECT_ID: process.env.GCP_PROJECT_ID || 'radiology-training-hub',
-  GCP_PROJECT_NUMBER: process.env.GCP_PROJECT_NUMBER || '531992108555',
+  GCP_PROJECT_ID: process.env.GCP_PROJECT_ID || 'radmanagement-prod',
+  GCP_PROJECT_NUMBER: process.env.GCP_PROJECT_NUMBER || '239115483270',
   GCP_LOCATION: process.env.GCP_LOCATION || 'us-east1',
   APP_ID: process.env.APP_ID || 'radiology-training-hub-v1',
-  GCS_BUCKET_NAME: process.env.GCS_BUCKET_NAME || 'radiology-training-hub-media',
+  GCS_BUCKET_NAME: process.env.GCS_BUCKET_NAME || 'radmanagement-prod-radtraining-media',
   CLOUD_RUN_RAD_AI_URL: process.env.CLOUD_RUN_RAD_AI_URL || 'https://rad-help-gem-256519557164.us-east1.run.app',
   VERTEX_MODEL: process.env.VERTEX_MODEL || 'gemini-1.5-flash',
   DEFAULT_PASSING_SCORE: 85,
-  ALLOWED_DOMAINS: (process.env.ALLOWED_DOMAINS || 'nycancer.com,nyimaging.com,nyhealth.com')
+  BRAND_VERSION: 2,
+  SITE_NAME: 'Radiology Enterprise Training Hub',
+  ORG_NAME: 'Radiology Management LLC',
+  ALLOWED_DOMAINS: (process.env.ALLOWED_DOMAINS || 'radtraining.org,radmgmt.org,nycancer.com,nyimaging.com,nyhealth.com')
     .split(',')
     .map(d => d.trim().toLowerCase())
     .filter(Boolean),
-  INITIAL_ADMIN_EMAILS: (process.env.INITIAL_ADMIN_EMAILS || 'nicholas.hopkins@nycancer.com')
+  INITIAL_ADMIN_EMAILS: (process.env.INITIAL_ADMIN_EMAILS || 'nicholas.hopkins@nycancer.com,radiologymgmt@gmail.com')
     .split(',')
     .map(e => e.trim().toLowerCase())
     .filter(Boolean),
+  SESSION_COOKIE_NAME: 'radtraining_session',
+  SESSION_TTL_MS: 7 * 24 * 60 * 60 * 1000,
+  SESSION_SECRET: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
+  BOOTSTRAP_ADMIN_PASSWORD: process.env.BOOTSTRAP_ADMIN_PASSWORD || '',
+  GOOGLE_OAUTH_CLIENT_ID: (process.env.GOOGLE_OAUTH_CLIENT_ID || '').trim(),
   ALLOW_LOCAL_DEV: process.env.ALLOW_LOCAL_DEV === 'true'
 };
 
@@ -75,12 +85,122 @@ function encodeSectionDocId(sectionKey) {
 }
 
 // ============================================================================
-// 2. IDENTITY, DOMAIN ALLOWLIST & ROLE-BASED ACCESS CONTROL
+// 2. APP-LEVEL SESSION AUTH, PASSWORD HASHING & ROLE-BASED ACCESS CONTROL
 // ============================================================================
+
+const authRateLimits = new Map();
+
+function checkRateLimit(key, maxAttempts = 12, windowMs = 15 * 60 * 1000) {
+  const now = Date.now();
+  const entry = authRateLimits.get(key) || { count: 0, resetAt: now + windowMs };
+  if (now > entry.resetAt) {
+    entry.count = 0;
+    entry.resetAt = now + windowMs;
+  }
+  entry.count += 1;
+  authRateLimits.set(key, entry);
+  return entry.count <= maxAttempts;
+}
+
+function clearRateLimit(key) {
+  authRateLimits.delete(key);
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const out = {};
+  header.split(';').forEach(part => {
+    const idx = part.indexOf('=');
+    if (idx > 0) {
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      try {
+        out[k] = decodeURIComponent(v);
+      } catch (_) {
+        out[k] = v;
+      }
+    }
+  });
+  return out;
+}
+
+function signSessionToken(email) {
+  const payload = Buffer.from(JSON.stringify({
+    email: String(email).toLowerCase().trim(),
+    exp: Date.now() + CONFIG.SESSION_TTL_MS
+  })).toString('base64url');
+  const sig = crypto.createHmac('sha256', CONFIG.SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', CONFIG.SESSION_SECRET).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed.email || !parsed.exp || Date.now() > Number(parsed.exp)) return null;
+    return String(parsed.email).toLowerCase().trim();
+  } catch (_) {
+    return null;
+  }
+}
+
+function setSessionCookie(req, res, email) {
+  const token = signSessionToken(email);
+  const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const maxAgeSec = Math.floor(CONFIG.SESSION_TTL_MS / 1000);
+  const parts = [
+    `${CONFIG.SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    `Max-Age=${maxAgeSec}`,
+    'HttpOnly',
+    'SameSite=Lax'
+  ];
+  if (isSecure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(req, res) {
+  const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+  const parts = [
+    `${CONFIG.SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+    'SameSite=Lax'
+  ];
+  if (isSecure) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function hashSecret(plainText) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(plainText), salt, 64).toString('hex');
+  return { salt, hash };
+}
+
+function verifySecret(plainText, salt, expectedHex) {
+  if (!plainText || !salt || !expectedHex) return false;
+  try {
+    const derived = crypto.scryptSync(String(plainText), salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch (_) {
+    return false;
+  }
+}
 
 function isAllowedDomainEmail(email) {
   if (!email || typeof email !== 'string') return false;
   const clean = email.toLowerCase().trim();
+  if (CONFIG.INITIAL_ADMIN_EMAILS.includes(clean)) return true;
   const atIdx = clean.lastIndexOf('@');
   if (atIdx <= 0 || atIdx === clean.length - 1) return false;
   const domain = clean.slice(atIdx + 1);
@@ -88,12 +208,22 @@ function isAllowedDomainEmail(email) {
 }
 
 function extractAuthenticatedEmail(req) {
+  // 1. Primary: App-level signed HttpOnly session cookie
+  const cookies = parseCookies(req);
+  const sessionToken = cookies[CONFIG.SESSION_COOKIE_NAME];
+  if (sessionToken) {
+    const verifiedEmail = verifySessionToken(sessionToken);
+    if (verifiedEmail) return verifiedEmail;
+  }
+
+  // 2. Fallback: IAP header if ever fronted by IAP
   const iapHeader = req.headers['x-goog-authenticated-user-email'];
   if (iapHeader && typeof iapHeader === 'string') {
     const cleaned = iapHeader.replace(/^accounts\.google\.com:/i, '').toLowerCase().trim();
     if (cleaned.includes('@')) return cleaned;
   }
 
+  // 3. Local dev testing only
   if (CONFIG.ALLOW_LOCAL_DEV) {
     const devEmail = req.headers['x-dev-user-email'] || process.env.DEV_USER_EMAIL || '';
     if (devEmail && typeof devEmail === 'string' && devEmail.includes('@')) {
@@ -104,10 +234,10 @@ function extractAuthenticatedEmail(req) {
   return null;
 }
 
-async function resolveUserRecord(email) {
+async function resolveUserRecord(email, options = {}) {
   const cleanEmail = String(email || '').toLowerCase().trim();
-  if (!isAllowedDomainEmail(cleanEmail)) {
-    throw new Error('Unauthorized email domain.');
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Valid email address required.');
   }
 
   const defaultRole = CONFIG.INITIAL_ADMIN_EMAILS.includes(cleanEmail) ? 'Admin' : 'End User';
@@ -122,8 +252,13 @@ async function resolveUserRecord(email) {
       email: cleanEmail,
       role: resolvedRole,
       createdDate: data.createdDate || new Date().toLocaleDateString(),
-      completedSections: Array.isArray(data.completedSections) ? data.completedSections : []
+      completedSections: Array.isArray(data.completedSections) ? data.completedSections : [],
+      mustChangePassword: Boolean(data.mustChangePassword)
     };
+  }
+
+  if (!options.allowExternal && !isAllowedDomainEmail(cleanEmail)) {
+    throw new Error('Unauthorized email domain.');
   }
 
   const newUser = {
@@ -134,7 +269,7 @@ async function resolveUserRecord(email) {
     completedSections: []
   };
   await docRef.set(newUser);
-  return newUser;
+  return { ...newUser, mustChangePassword: false };
 }
 
 function requireAdmin(user) {
@@ -151,33 +286,218 @@ function requireAdminOrManager(user) {
 
 // Health check stays unauthenticated for Cloud Run startup/liveness probes
 app.get('/healthz', (req, res) => {
-  res.status(200).json({ status: 'ok', service: 'radmanagement-hub', timestamp: new Date().toISOString() });
+  res.status(200).json({
+    status: 'ok',
+    service: 'radtraining-hub',
+    brand: CONFIG.SITE_NAME,
+    organization: CONFIG.ORG_NAME,
+    timestamp: new Date().toISOString()
+  });
 });
 
-// Enforce IAP identity & allowed domains on all application and API routes
+// Public brand assets (logos/favicon/interactive canvas emblem) needed by /login
+app.use('/assets', express.static(path.join(__dirname, 'public', 'assets')));
+
+// Public App-Level Sign-In Page
+app.get('/login', (req, res) => {
+  const existingEmail = extractAuthenticatedEmail(req);
+  if (existingEmail) {
+    const nextUrl = typeof req.query.next === 'string' && req.query.next.startsWith('/') && !req.query.next.startsWith('//')
+      ? req.query.next
+      : '/';
+    return res.redirect(nextUrl);
+  }
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+// Public Auth Configuration (non-secret metadata)
+app.get('/api/auth/config', (req, res) => {
+  res.json({
+    siteName: CONFIG.SITE_NAME,
+    organization: CONFIG.ORG_NAME,
+    googleClientId: CONFIG.GOOGLE_OAUTH_CLIENT_ID || null,
+    allowedDomains: CONFIG.ALLOWED_DOMAINS
+  });
+});
+
+// Email + Password Login
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const email = String((req.body && req.body.email) || '').toLowerCase().trim();
+    const password = String((req.body && req.body.password) || '');
+    const rlKey = `login:${req.ip || 'unknown'}:${email}`;
+
+    if (!checkRateLimit(rlKey)) {
+      return res.status(429).json({ error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' });
+    }
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Work email and password are required.' });
+    }
+
+    const docRef = col('users').doc(email);
+    const snap = await docRef.get();
+    const userData = snap.exists ? (snap.data() || {}) : null;
+
+    let authenticated = false;
+    let markMustChange = false;
+
+    if (userData && userData.passwordHash && userData.passwordSalt) {
+      authenticated = verifySecret(password, userData.passwordSalt, userData.passwordHash);
+    } else if (CONFIG.INITIAL_ADMIN_EMAILS.includes(email) && CONFIG.BOOTSTRAP_ADMIN_PASSWORD) {
+      const a = Buffer.from(password);
+      const b = Buffer.from(CONFIG.BOOTSTRAP_ADMIN_PASSWORD);
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        authenticated = true;
+        markMustChange = true;
+      }
+    }
+
+    if (!authenticated) {
+      return res.status(401).json({
+        error: 'Invalid email or password. If this is your first login, use Activate Account with an administrator invitation code.'
+      });
+    }
+
+    clearRateLimit(rlKey);
+    const userRecord = await resolveUserRecord(email, { allowExternal: Boolean(userData) });
+    if (markMustChange && !userData?.passwordHash) {
+      await docRef.set({ mustChangePassword: true }, { merge: true });
+      userRecord.mustChangePassword = true;
+    }
+
+    setSessionCookie(req, res, email);
+    res.json({ success: true, user: userRecord });
+  } catch (err) {
+    console.error('[Auth Login Error]:', err);
+    res.status(500).json({ error: 'Unable to complete sign-in.' });
+  }
+});
+
+// First-Time Account Activation via Administrator Invite Code
+app.post('/api/auth/activate', async (req, res) => {
+  try {
+    const email = String((req.body && req.body.email) || '').toLowerCase().trim();
+    const inviteCode = String((req.body && req.body.inviteCode) || '').trim().toUpperCase();
+    const password = String((req.body && req.body.password) || '');
+    const rlKey = `activate:${req.ip || 'unknown'}:${email}`;
+
+    if (!checkRateLimit(rlKey)) {
+      return res.status(429).json({ error: 'Too many activation attempts. Please wait and try again.' });
+    }
+    if (!email || !inviteCode || password.length < 10) {
+      return res.status(400).json({ error: 'Email, valid invitation code, and a password of at least 10 characters are required.' });
+    }
+
+    const docRef = col('users').doc(email);
+    const snap = await docRef.get();
+    if (!snap.exists) {
+      return res.status(403).json({ error: 'No pending invitation found for this email. Contact your administrator.' });
+    }
+
+    const data = snap.data() || {};
+    if (!data.inviteCodeHash || !data.inviteCodeSalt) {
+      return res.status(403).json({ error: 'No active invitation code for this account. Contact your administrator.' });
+    }
+    if (data.inviteExpiresAt && Date.now() > Date.parse(data.inviteExpiresAt)) {
+      return res.status(403).json({ error: 'Invitation code has expired. Request a new code from your administrator.' });
+    }
+    if (!verifySecret(inviteCode, data.inviteCodeSalt, data.inviteCodeHash)) {
+      return res.status(401).json({ error: 'Invalid invitation code.' });
+    }
+
+    const { salt, hash } = hashSecret(password);
+    await docRef.set({
+      email,
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      inviteCodeHash: null,
+      inviteCodeSalt: null,
+      inviteExpiresAt: null,
+      activatedAt: new Date().toISOString(),
+      lastActive: new Date().toISOString()
+    }, { merge: true });
+
+    clearRateLimit(rlKey);
+    const userRecord = await resolveUserRecord(email, { allowExternal: true });
+    setSessionCookie(req, res, email);
+    res.json({ success: true, user: userRecord });
+  } catch (err) {
+    console.error('[Auth Activate Error]:', err);
+    res.status(500).json({ error: 'Unable to activate account.' });
+  }
+});
+
+// Optional Google Sign-In Verification (when GOOGLE_OAUTH_CLIENT_ID is configured)
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    if (!CONFIG.GOOGLE_OAUTH_CLIENT_ID) {
+      return res.status(400).json({ error: 'Google SSO is not configured for this environment.' });
+    }
+    const credential = String((req.body && req.body.credential) || '').trim();
+    if (!credential) {
+      return res.status(400).json({ error: 'Missing Google ID token.' });
+    }
+
+    const verifyResp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!verifyResp.ok) {
+      return res.status(401).json({ error: 'Google token verification failed.' });
+    }
+    const tokenInfo = await verifyResp.json();
+    if (tokenInfo.aud !== CONFIG.GOOGLE_OAUTH_CLIENT_ID || tokenInfo.email_verified !== 'true') {
+      return res.status(401).json({ error: 'Invalid Google sign-in token.' });
+    }
+
+    const email = String(tokenInfo.email || '').toLowerCase().trim();
+    const snap = await col('users').doc(email).get();
+    if (!snap.exists && !isAllowedDomainEmail(email)) {
+      return res.status(403).json({
+        error: `Access denied for ${email}. Allowed domains: ${CONFIG.ALLOWED_DOMAINS.join(', ')}.`
+      });
+    }
+
+    const userRecord = await resolveUserRecord(email, { allowExternal: snap.exists });
+    setSessionCookie(req, res, email);
+    res.json({ success: true, user: userRecord });
+  } catch (err) {
+    console.error('[Google Auth Error]:', err);
+    res.status(500).json({ error: 'Google sign-in failed.' });
+  }
+});
+
+// Sign Out
+app.post('/api/auth/logout', (req, res) => {
+  clearSessionCookie(req, res);
+  res.json({ success: true });
+});
+
+// Enforce app-level session authentication on all remaining application and API routes
 async function requireAuthorizedDomainUser(req, res, next) {
   const isApi = req.path.startsWith('/api/');
   const email = extractAuthenticatedEmail(req);
 
   if (!email) {
-    if (isApi) return res.status(401).json({ error: 'Authentication required via Identity-Aware Proxy (IAP).' });
-    return res.status(401).send('Authentication required. Please sign in with an authorized Google Workspace account.');
-  }
-
-  if (!isAllowedDomainEmail(email)) {
-    if (isApi) {
-      return res.status(403).json({
-        error: `Access denied for ${email}. Allowed domains: ${CONFIG.ALLOWED_DOMAINS.join(', ')}.`
-      });
-    }
-    return res.status(403).send(
-      `Access denied. Your account must belong to one of the authorized domains (${CONFIG.ALLOWED_DOMAINS.join(', ')}).`
-    );
+    if (isApi) return res.status(401).json({ error: 'Authentication required. Please sign in.', loginUrl: '/login' });
+    const nextParam = encodeURIComponent(req.originalUrl || '/');
+    return res.redirect(`/login?next=${nextParam}`);
   }
 
   try {
+    const snap = await col('users').doc(email).get();
+    if (!snap.exists && !isAllowedDomainEmail(email)) {
+      clearSessionCookie(req, res);
+      if (isApi) {
+        return res.status(403).json({
+          error: `Access denied for ${email}. Allowed domains: ${CONFIG.ALLOWED_DOMAINS.join(', ')}.`
+        });
+      }
+      return res.status(403).send(
+        `Access denied. Your account must belong to one of the authorized domains (${CONFIG.ALLOWED_DOMAINS.join(', ')}).`
+      );
+    }
+
     req.authEmail = email;
-    req.authUser = await resolveUserRecord(email);
+    req.authUser = await resolveUserRecord(email, { allowExternal: snap.exists });
     next();
   } catch (err) {
     console.error('[Auth Resolution Error]:', err);
@@ -187,6 +507,31 @@ async function requireAuthorizedDomainUser(req, res, next) {
 }
 
 app.use(requireAuthorizedDomainUser);
+
+// Authenticated User Session Info & Password Update
+app.get('/api/auth/me', (req, res) => {
+  res.json({ user: req.authUser });
+});
+
+app.post('/api/auth/change-password', async (req, res) => {
+  try {
+    const newPassword = String((req.body && req.body.newPassword) || '');
+    if (newPassword.length < 10) {
+      return res.status(400).json({ error: 'New password must be at least 10 characters long.' });
+    }
+    const { salt, hash } = hashSecret(newPassword);
+    await col('users').doc(req.authUser.email).set({
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      passwordUpdatedAt: new Date().toISOString()
+    }, { merge: true });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Change Password Error]:', err);
+    res.status(500).json({ error: 'Unable to update password.' });
+  }
+});
 
 // ============================================================================
 // 3. STATIC ROUTES (/ AND /simulator)
@@ -397,7 +742,9 @@ const rpcHandlers = {
       map[doc.id] = {
         role: d.role || 'End User',
         createdDate: d.createdDate || 'N/A',
-        lastActive: d.lastActive || 'N/A'
+        lastActive: d.lastActive || 'N/A',
+        hasPassword: Boolean(d.passwordHash && d.passwordSalt),
+        hasPendingInvite: Boolean(d.inviteCodeHash && d.inviteExpiresAt && Date.now() < Date.parse(d.inviteExpiresAt))
       };
     });
     return map;
@@ -407,8 +754,8 @@ const rpcHandlers = {
     requireAdmin(user);
     const [targetEmail, newRole] = args;
     const clean = String(targetEmail || '').trim().toLowerCase();
-    if (!isAllowedDomainEmail(clean)) {
-      throw new Error(`User email must belong to an authorized domain (${CONFIG.ALLOWED_DOMAINS.join(', ')}).`);
+    if (!clean || !clean.includes('@')) {
+      throw new Error('Valid user email is required.');
     }
     if (!VALID_ROLES.includes(newRole)) {
       throw new Error(`Invalid role: ${newRole}`);
@@ -431,6 +778,62 @@ const rpcHandlers = {
     return { success: true, email: clean, role: newRole };
   },
 
+  async setUserPassword(args, user) {
+    requireAdmin(user);
+    const [targetEmail, newPassword] = args;
+    const clean = String(targetEmail || '').trim().toLowerCase();
+    const pwd = String(newPassword || '');
+    if (!clean || !clean.includes('@')) throw new Error('Valid user email is required.');
+    if (pwd.length < 10) throw new Error('Password must be at least 10 characters long.');
+
+    const docRef = col('users').doc(clean);
+    const snap = await docRef.get();
+    const existing = snap.exists ? snap.data() : {};
+    const { salt, hash } = hashSecret(pwd);
+    await docRef.set({
+      email: clean,
+      role: existing.role || 'End User',
+      createdDate: existing.createdDate || new Date().toLocaleDateString(),
+      passwordHash: hash,
+      passwordSalt: salt,
+      mustChangePassword: false,
+      inviteCodeHash: null,
+      inviteCodeSalt: null,
+      inviteExpiresAt: null,
+      passwordUpdatedAt: new Date().toISOString(),
+      lastModifiedBy: user.email
+    }, { merge: true });
+    return { success: true, email: clean };
+  },
+
+  async generateUserInvite(args, user) {
+    requireAdmin(user);
+    const [targetEmail, role] = args;
+    const clean = String(targetEmail || '').trim().toLowerCase();
+    const assignedRole = VALID_ROLES.includes(role) ? role : 'End User';
+    if (!clean || !clean.includes('@')) throw new Error('Valid user email is required.');
+
+    const rawCode = `RAD-${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const { salt, hash } = hashSecret(rawCode);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    const docRef = col('users').doc(clean);
+    const snap = await docRef.get();
+    const existing = snap.exists ? snap.data() : {};
+    await docRef.set({
+      email: clean,
+      role: existing.role || assignedRole,
+      createdDate: existing.createdDate || new Date().toLocaleDateString(),
+      inviteCodeHash: hash,
+      inviteCodeSalt: salt,
+      inviteExpiresAt: expiresAt,
+      invitedBy: user.email,
+      invitedAt: new Date().toISOString()
+    }, { merge: true });
+
+    return { success: true, email: clean, inviteCode: rawCode, expiresAt };
+  },
+
   async toggleUserSectionCompletion(args, user) {
     const [sectionKey] = args;
     if (!sectionKey || typeof sectionKey !== 'string') throw new Error('Section key required.');
@@ -445,10 +848,35 @@ const rpcHandlers = {
 
   // --- UI Text & System Settings ---
   async getUiTextConfig() {
-    const snap = await col('settings').doc('ui_text').get();
-    if (snap.exists && snap.data().labels) return snap.data().labels;
     const defaults = getDefaultUiText();
-    await col('settings').doc('ui_text').set({ labels: defaults, updatedAt: new Date().toISOString() });
+    const snap = await col('settings').doc('ui_text').get();
+    if (snap.exists && snap.data().labels) {
+      const data = snap.data();
+      if (Number(data.brandVersion || 0) >= CONFIG.BRAND_VERSION) {
+        return { ...defaults, ...data.labels };
+      }
+      // Upgrade migrated legacy RADMANAGEMENT branding to Radiology Enterprise Training Hub / Radiology Management LLC
+      const upgraded = {
+        ...defaults,
+        ...data.labels,
+        brand_title: defaults.brand_title,
+        brand_suffix: defaults.brand_suffix,
+        brand_badge: defaults.brand_badge,
+        brand_subtitle: defaults.brand_subtitle,
+        hdr_dash_title: defaults.hdr_dash_title
+      };
+      await col('settings').doc('ui_text').set({
+        labels: upgraded,
+        brandVersion: CONFIG.BRAND_VERSION,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+      return upgraded;
+    }
+    await col('settings').doc('ui_text').set({
+      labels: defaults,
+      brandVersion: CONFIG.BRAND_VERSION,
+      updatedAt: new Date().toISOString()
+    });
     return defaults;
   },
 
@@ -459,6 +887,7 @@ const rpcHandlers = {
     const merged = { ...current, ...(newLabels || {}) };
     await col('settings').doc('ui_text').set({
       labels: merged,
+      brandVersion: CONFIG.BRAND_VERSION,
       updatedAt: new Date().toISOString(),
       updatedBy: user.email
     });
@@ -1125,6 +1554,81 @@ const rpcHandlers = {
     return { syncedAt: new Date().toLocaleString() };
   },
 
+  async importFullBackup(args, user) {
+    requireAdmin(user);
+    const [payload] = args;
+    if (!payload || typeof payload !== 'object') throw new Error('Invalid backup payload.');
+    const stats = { taxonomy: false, sections: 0, pathways: 0, exams: 0, assignments: 0, users: 0, dops: 0, scenarios: 0 };
+
+    if (payload.taxonomy) {
+      await rpcHandlers.saveKnowledgeTree([payload.taxonomy], user);
+      stats.taxonomy = true;
+    }
+    if (payload.sections && typeof payload.sections === 'object') {
+      for (const k of Object.keys(payload.sections)) {
+        await rpcHandlers.saveFullSectionData([k, payload.sections[k]], user);
+        stats.sections++;
+      }
+    }
+    if (Array.isArray(payload.pathways)) {
+      for (const p of payload.pathways) {
+        if (p && p.id) {
+          await col('pathways').doc(p.id).set(p, { merge: true });
+          stats.pathways++;
+        }
+      }
+    }
+    if (Array.isArray(payload.exams)) {
+      for (const e of payload.exams) {
+        if (e && e.id) {
+          await col('exams').doc(e.id).set(e, { merge: true });
+          stats.exams++;
+        }
+      }
+    }
+    if (Array.isArray(payload.assignments)) {
+      for (const a of payload.assignments) {
+        if (a && a.id) {
+          await col('assignments').doc(a.id).set(a, { merge: true });
+          stats.assignments++;
+        }
+      }
+    }
+    if (payload.roles && typeof payload.roles === 'object') {
+      for (const emailKey of Object.keys(payload.roles)) {
+        const clean = String(emailKey || '').trim().toLowerCase();
+        if (!clean || !clean.includes('@')) continue;
+        const entry = payload.roles[emailKey];
+        const role = typeof entry === 'object' ? (entry.role || 'End User') : String(entry || 'End User');
+        await col('users').doc(clean).set({
+          email: clean,
+          role: VALID_ROLES.includes(role) ? role : 'End User',
+          createdDate: (typeof entry === 'object' && entry.createdDate) || new Date().toLocaleDateString()
+        }, { merge: true });
+        stats.users++;
+      }
+    }
+    if (Array.isArray(payload.dopsEvaluations || payload.dops)) {
+      const list = payload.dopsEvaluations || payload.dops;
+      for (const d of list) {
+        if (d) {
+          const id = d.id || `dops_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          await col('dops_evaluations').doc(id).set({ ...d, id }, { merge: true });
+          stats.dops++;
+        }
+      }
+    }
+    if (Array.isArray(payload.scenarios)) {
+      for (const s of payload.scenarios) {
+        if (s && s.id) {
+          await col('simulator_scenarios').doc(s.id).set(s, { merge: true });
+          stats.scenarios++;
+        }
+      }
+    }
+    return { importedAt: new Date().toISOString(), stats };
+  },
+
   async testFirestoreConnection(args, user) {
     requireAdmin(user);
     await col('connection_tests').doc('probe_test').set({
@@ -1157,10 +1661,10 @@ app.post('/api/rpc', async (req, res) => {
 
 function getDefaultUiText() {
   return {
-    brand_title: 'RADMANAGEMENT',
-    brand_suffix: 'LLC',
-    brand_badge: 'Radiology & Workflow Automation',
-    brand_subtitle: 'CLINICAL IMAGING & RADIOLOGY SOLUTIONS',
+    brand_title: 'Radiology Enterprise',
+    brand_suffix: 'Training Hub',
+    brand_badge: 'Radiology Management LLC',
+    brand_subtitle: 'RADIOLOGY MANAGEMENT LLC • ENTERPRISE CLINICAL TRAINING',
     nav_knowledge: 'Sections',
     nav_pathways: 'Training Pathways',
     nav_exams: 'Assessments',
@@ -1173,7 +1677,7 @@ function getDefaultUiText() {
     hdr_exams_desc: 'Competency exams assigned to your profile. Complete assessments to earn verified clinical credentials.',
     hdr_recorder_title: 'Clinical Media Studio & Capture',
     hdr_recorder_desc: 'Record Onco EMR & INFINITT PACS walkthroughs directly in-browser with AI voice narration and timeline editing.',
-    hdr_dash_title: 'RADMANAGEMENT LLC — Administration & Governance Suite',
+    hdr_dash_title: 'Radiology Enterprise Training Hub — Administration & Governance Suite',
     hdr_dash_desc: 'Manage pathway assignments, user access, restore points, system settings, and compliance audit logs.'
   };
 }
@@ -1229,7 +1733,7 @@ function generateDefaultSectionData(secKey) {
     highlights: `Department operating standards, quality assurance guidelines, and compliance rules for ${secKey}.`,
     videos: [],
     documents: [{ title: `${secKey} Protocol SOP.pdf`, url: '#', desc: 'Official department reference manual.' }],
-    links: [{ title: 'RADMANAGEMENT Portal', url: 'https://nycancer.com', desc: 'Clinical Imaging Portal.' }],
+    links: [{ title: 'Radiology Enterprise Training Hub', url: 'https://radtraining.org', desc: 'Radiology Management LLC Training Portal.' }],
     textSections: [
       { title: 'Clinical Operating Steps', content: '1. Match patient identity across Onco EMR and INFINITT RIS/PACS.\n2. Verify eGFR lab cutoffs prior to IV contrast.\n3. Reconcile accession number with modality worklist.' }
     ]
@@ -1262,7 +1766,7 @@ function getDefaultBranchingScenarios() {
 
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`RADMANAGEMENT LLC Enterprise Hub listening on port ${PORT}`);
+    console.log(`Radiology Enterprise Training Hub (Radiology Management LLC) listening on port ${PORT}`);
   });
 }
 

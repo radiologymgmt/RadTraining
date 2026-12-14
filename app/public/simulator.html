@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RADMANAGEMENT LLC | Clinical Sandbox Studio</title>
+  <title>Radiology Enterprise Training Hub | Clinical Sandbox Studio — Radiology Management LLC</title>
   <link rel="icon" type="image/svg+xml" href="/assets/radmgmt-logo.svg">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/assets/cyber-brain-logo.js"></script>
 
   <style>
     :root {
@@ -165,15 +166,13 @@
   <!-- TOP SIMULATION & STUDIO CONTROLLER BAR -->
   <header class="sim-header">
     <div class="flex items-center gap-3">
-      <div class="h-10 px-1.5 rounded-xl bg-[#071426] border border-[#34b6c4]/40 flex items-center justify-center shadow-md shrink-0">
-        <img src="/assets/radmgmt-logo.svg" alt="RADMANAGEMENT LLC Logo" class="h-8 w-auto object-contain">
-      </div>
+      <div id="simCyberBrainLogo" title="Radiology Management LLC — Click to pulse" class="w-14 h-10 rounded-xl bg-[#041224] border border-[#34b6c4]/50 shadow-md shrink-0 overflow-hidden"></div>
       <div>
-        <h1 class="text-xs sm:text-sm font-extrabold text-white tracking-wide flex items-center gap-1.5 leading-none">
-          <span>RADMANAGEMENT</span> <span class="text-[#34b6c4]">LLC</span>
+        <h1 class="text-xs sm:text-sm font-extrabold text-white tracking-wide flex items-center gap-1.5 leading-none flex-wrap">
+          <span>Radiology Enterprise</span> <span class="text-[#34b6c4]">Training Hub</span>
           <span id="roleBadge" class="text-[9px] font-tech font-bold uppercase px-2 py-0.5 rounded bg-[#081426] text-[#5ce1ef] border border-[#34b6c4]/45 ml-1">Clinical Sandbox</span>
         </h1>
-        <p class="text-[10px] text-slate-300 font-mono mt-0.5" id="simUserLabel">Authenticating...</p>
+        <p class="text-[10px] text-slate-300 font-mono mt-0.5">Radiology Management LLC &middot; <span id="simUserLabel">Authenticating...</span></p>
       </div>
     </div>
 
@@ -434,7 +433,7 @@
   <div id="howToGuideModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="glass-panel w-full max-w-3xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto space-y-4 text-xs border border-cyan-500/40 shadow-2xl">
       <div class="flex justify-between items-center border-b border-[#1e3f66] pb-3">
-        <h3 class="font-tech text-cyan-300 font-bold text-sm">RADMANAGEMENT LLC — Clinical Sandbox How-To Guide</h3>
+        <h3 class="font-tech text-cyan-300 font-bold text-sm">Radiology Enterprise Training Hub — Clinical Sandbox How-To Guide (Radiology Management LLC)</h3>
         <button onclick="closeHowToGuideModal()" class="text-slate-300 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="flex gap-2 bg-[#081426] p-1 rounded-xl border border-[#1e3f66] w-max">
@@ -558,7 +557,13 @@
           },
           body: JSON.stringify({ fnName: fnName, args: args || [] })
         })
-        .then(function(res) { return res.json(); })
+        .then(function(res) {
+          if (res.status === 401) {
+            window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+            throw new Error('Authentication required');
+          }
+          return res.json();
+        })
         .then(function(payload) {
           if (payload.error) throw new Error(payload.error);
           return payload.result;
@@ -568,6 +573,14 @@
 
     window.onload = function() {
       if (window.lucide) lucide.createIcons();
+      if (window.mountCyberBrainLogo) {
+        window.mountCyberBrainLogo('#simCyberBrainLogo', {
+          interactive: true,
+          showControls: false,
+          fastMode: false,
+          ariaLabel: 'Radiology Management LLC Interactive Logo'
+        });
+      }
       document.getElementById('adminStudioControls').style.display = 'none';
       document.getElementById('roleBadge').innerText = 'Trainee Mode';
 

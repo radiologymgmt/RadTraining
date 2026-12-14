@@ -73,6 +73,10 @@ var backendBridge = {
       body: JSON.stringify({ fnName: fnName, args: args })
     })
     .then(function(res) {
+      if (res.status === 401) {
+        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+        throw new Error('Authentication required');
+      }
       return res.json().catch(function() {
         throw new Error('Server returned HTTP ' + res.status);
       }).then(function(payload) {
@@ -92,6 +96,10 @@ var backendBridge = {
       body: formData
     })
     .then(function(res) {
+      if (res.status === 401) {
+        window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+        throw new Error('Authentication required');
+      }
       return res.json().catch(function() {
         throw new Error('Upload failed with HTTP ' + res.status);
       }).then(function(payload) {
@@ -611,32 +619,30 @@ function loadSectionData(secKey) {
     currentSection = "";
     updateSectionCompleteButtonState();
     var breadcrumbEl = document.getElementById('breadcrumbText');
-    if (breadcrumbEl) breadcrumbEl.textContent = 'RADMANAGEMENT LLC > Welcome';
+    if (breadcrumbEl) breadcrumbEl.textContent = 'Radiology Management LLC > Welcome';
     var titleEl = document.getElementById('activeSectionTitle');
-    if (titleEl) titleEl.textContent = 'Clinical Imaging & Radiology Training Hub';
+    if (titleEl) titleEl.textContent = 'Radiology Enterprise Training Hub';
 
     container.innerHTML =
       '<div class="radmgmt-hero-banner rounded-2xl shadow-2xl">' +
         '<div class="relative z-10 grid grid-cols-1 xl:grid-cols-12 items-center gap-6 p-6 lg:p-8">' +
           '<div class="xl:col-span-7 space-y-4">' +
-            '<div class="flex flex-col sm:flex-row sm:items-center gap-4">' +
-              '<img src="/assets/radmgmt-logo.svg" alt="RADMANAGEMENT LLC Logo" class="h-16 sm:h-20 w-auto object-contain shrink-0 drop-shadow-[0_0_16px_rgba(92,225,239,0.28)]">' +
-              '<div class="space-y-1">' +
-                '<div class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-wide text-white leading-none">RADMANAGEMENT <span class="text-[#34b6c4]">LLC</span></div>' +
-                '<div class="text-[11px] sm:text-xs font-semibold tracking-[0.14em] uppercase text-[#5ce1ef]">CLINICAL IMAGING &amp; RADIOLOGY SOLUTIONS</div>' +
-                '<div class="text-xs text-slate-200/90 font-medium pt-0.5">Elevating Radiology Operations &amp; Clinical Imaging Workflow</div>' +
+            '<div class="space-y-2">' +
+              '<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-cyan-950/75 border border-cyan-400/35 text-[10px] font-tech uppercase tracking-widest text-[#5ce1ef] font-bold">' +
+                '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>' +
+                'Radiology Management LLC' +
               '</div>' +
+              '<div class="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight">' +
+                'Radiology Enterprise <span class="text-[#34b6c4]">Training Hub</span>' +
+              '</div>' +
+              '<div class="text-xs sm:text-sm text-slate-200/90 font-medium">Enterprise Clinical Training, Accredited Assessments &amp; Workflow Simulation</div>' +
             '</div>' +
             '<p class="text-xs text-slate-300 leading-relaxed max-w-2xl border-t border-[#1e3f66]/80 pt-3">' +
-              'Unified Cloud Run clinical training and SOP governance platform for <strong class="text-white">Onco EMR</strong>, <strong class="text-white">INFINITT RIS</strong>, <strong class="text-white">INFINITT PACS</strong>, and <strong class="text-white">INFINITT Dictation</strong>. Select a clinical domain from the Knowledge Taxonomy on the left or launch a guided module below.' +
+              'Unified Cloud Run clinical training and SOP governance platform by <strong class="text-white">Radiology Management LLC</strong> for <strong class="text-white">Onco EMR</strong>, <strong class="text-white">INFINITT RIS</strong>, <strong class="text-white">INFINITT PACS</strong>, and <strong class="text-white">INFINITT Dictation</strong>. Select a clinical domain from the Knowledge Taxonomy on the left or launch a guided module below.' +
             '</p>' +
           '</div>' +
-          '<div class="xl:col-span-5 relative rounded-xl overflow-hidden border border-[#34b6c4]/30 bg-[#071426]/70 min-h-[156px] flex items-center justify-end p-4">' +
-            '<img src="/assets/radmgmt-hero-art.svg" alt="Radiology CT Gantry and Imaging Workflow" class="absolute inset-0 w-full h-full object-cover opacity-90 pointer-events-none">' +
-            '<div class="relative z-10 text-right bg-[#071426]/65 backdrop-blur-sm px-4 py-3 rounded-xl border border-[#5ce1ef]/25 shadow-lg">' +
-              '<div class="text-[10px] font-tech uppercase tracking-widest text-[#5ce1ef] font-bold">Radiology &amp; Workflow Automation</div>' +
-              '<div class="text-sm sm:text-base font-bold text-white leading-snug mt-0.5">Optimizing &amp; Automating<br>Imaging Workflows</div>' +
-            '</div>' +
+          '<div class="xl:col-span-5 relative rounded-2xl overflow-hidden border border-[#34b6c4]/40 bg-[#041224] h-56 sm:h-64 shadow-xl">' +
+            '<div id="heroCyberBrainLogo" class="w-full h-full"></div>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -659,6 +665,15 @@ function loadSectionData(secKey) {
           '<p class="text-[11px] text-slate-300">Instant ACR renal threshold, Metformin hold, and pre-medication reference.</p>' +
         '</div>' +
       '</div>';
+
+    if (window.mountCyberBrainLogo) {
+      window.mountCyberBrainLogo('#heroCyberBrainLogo', {
+        interactive: true,
+        showControls: true,
+        fastMode: false,
+        ariaLabel: 'Radiology Management LLC — Radiology Enterprise Training Hub Interactive Emblem'
+      });
+    }
 
     updateEditorModeUI();
     if (window.lucide) lucide.createIcons();
@@ -2227,7 +2242,24 @@ function loadDashboardView() {
     document.getElementById('usersTableBody').innerHTML = Object.keys(users).map(function(email) {
       var u = users[email];
       var role = (typeof u === 'object') ? (u.role || 'End User') : u;
-      return '<tr class="border-b border-[#1e3f66]"><td class="p-2 font-medium text-white">' + escapeHtml(email) + '</td><td class="p-2 text-cyan-400 font-tech uppercase">' + escapeHtml(role) + '</td><td class="p-2 text-slate-300">' + escapeHtml(u.createdDate || 'Active') + '</td></tr>';
+      var hasPwd = (typeof u === 'object') && u.hasPassword;
+      var hasInv = (typeof u === 'object') && u.hasPendingInvite;
+      var statusBadge = hasPwd
+        ? '<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/40">Active</span>'
+        : (hasInv
+          ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-500/40">Invite Pending</span>'
+          : '<span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-600/40">Needs Activation</span>');
+      var safeEmailArg = encodeURIComponent(email);
+      return '<tr class="border-b border-[#1e3f66]">' +
+        '<td class="p-2 font-medium text-white">' + escapeHtml(email) + '</td>' +
+        '<td class="p-2 text-cyan-400 font-tech uppercase">' + escapeHtml(role) + '</td>' +
+        '<td class="p-2">' + statusBadge + '</td>' +
+        '<td class="p-2 text-slate-300">' + escapeHtml((u && u.createdDate) || 'Active') + '</td>' +
+        '<td class="p-2 text-right space-x-1.5 whitespace-nowrap">' +
+          '<button type="button" onclick="generateInviteForEmail(\'' + safeEmailArg + '\', \'' + encodeURIComponent(role) + '\')" class="px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">Invite Code</button>' +
+          '<button type="button" onclick="adminResetPasswordPrompt(\'' + safeEmailArg + '\')" class="px-2 py-1 rounded bg-[#112542] hover:bg-[#18355c] text-cyan-300 border border-[#1e3f66] text-[10px] font-bold">Set Password</button>' +
+        '</td>' +
+      '</tr>';
     }).join('');
 
     var options = pathways.map(function(p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.title) + '</option>'; }).join('');
@@ -2320,7 +2352,7 @@ function downloadLocalJsonBackup() {
   var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = "RADMANAGEMENT_Hub_Backup_" + Date.now() + ".json";
+  a.download = "Radiology_Enterprise_Training_Hub_Backup_" + Date.now() + ".json";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -2329,14 +2361,14 @@ function downloadLocalJsonBackup() {
 
 function populateSystemSettingsForm() {
   var cfg = window.hubState.systemSettings || {};
-  if (document.getElementById('cfgGcpProjectId')) document.getElementById('cfgGcpProjectId').value = cfg.gcpProjectId || 'radiology-training-hub';
+  if (document.getElementById('cfgGcpProjectId')) document.getElementById('cfgGcpProjectId').value = cfg.gcpProjectId || 'radmanagement-prod';
   if (document.getElementById('cfgCloudRunUrl')) document.getElementById('cfgCloudRunUrl').value = cfg.cloudRunUrl || '';
   var apiKeyEl = document.getElementById('cfgGoogleApiKey');
   if (apiKeyEl) {
     apiKeyEl.value = '';
     apiKeyEl.placeholder = cfg.hasGoogleApiKey ? 'Configured (leave blank to keep existing key)' : 'Enter Google API Key...';
   }
-  if (document.getElementById('cfgGcsBucketName')) document.getElementById('cfgGcsBucketName').value = cfg.gcsBucketName || 'radiology-training-hub-media';
+  if (document.getElementById('cfgGcsBucketName')) document.getElementById('cfgGcsBucketName').value = cfg.gcsBucketName || 'radmanagement-prod-radtraining-media';
   if (document.getElementById('cfgCanvasBaseUrl')) document.getElementById('cfgCanvasBaseUrl').value = cfg.canvasBaseUrl || '';
   var canvasTokEl = document.getElementById('cfgCanvasApiToken');
   if (canvasTokEl) {
@@ -2784,10 +2816,132 @@ function showToast(msg, type) {
 }
 
 /* ========================================================================= */
+/* 16B. APP-LEVEL SIGN-IN, PASSWORD, INVITES & BACKUP IMPORT                 */
+/* ========================================================================= */
+function handleAppSignOut() {
+  fetch('/api/auth/logout', { method: 'POST' })
+    .finally(function() {
+      window.location.href = '/login';
+    });
+}
+
+function openChangePasswordModal(forcedNotice) {
+  var modal = document.getElementById('changePasswordModal');
+  if (!modal) return;
+  var noticeEl = document.getElementById('changePasswordNotice');
+  if (noticeEl) {
+    noticeEl.textContent = forcedNotice || 'Choose a strong personal password (minimum 10 characters) for your Radiology Enterprise Training Hub account.';
+  }
+  var p1 = document.getElementById('newAccountPassword');
+  var p2 = document.getElementById('confirmAccountPassword');
+  if (p1) p1.value = '';
+  if (p2) p2.value = '';
+  modal.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeChangePasswordModal() {
+  var modal = document.getElementById('changePasswordModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function submitChangePassword() {
+  var p1 = (document.getElementById('newAccountPassword') || {}).value || '';
+  var p2 = (document.getElementById('confirmAccountPassword') || {}).value || '';
+  if (p1.length < 10) return showToast('Password must be at least 10 characters.', 'error');
+  if (p1 !== p2) return showToast('Passwords do not match.', 'error');
+
+  fetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ newPassword: p1 })
+  })
+  .then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); })
+  .then(function(res) {
+    if (!res.ok) throw new Error(res.data.error || 'Failed to update password.');
+    closeChangePasswordModal();
+    showToast('Password updated successfully!', 'success');
+  })
+  .catch(function(err) {
+    showToast(err.message || 'Password update failed.', 'error');
+  });
+}
+
+function generateInviteForInputEmail() {
+  var email = (document.getElementById('assignUserEmail') || {}).value || '';
+  var role = (document.getElementById('assignUserRoleSelect') || {}).value || 'End User';
+  if (!email.trim()) return showToast('Enter a user email first.', 'error');
+  generateInviteForEmail(encodeURIComponent(email.trim()), encodeURIComponent(role));
+}
+
+function generateInviteForEmail(encodedEmail, encodedRole) {
+  var email = decodeURIComponent(encodedEmail);
+  var role = decodeURIComponent(encodedRole || 'End User');
+  backendBridge.call('generateUserInvite', [email, role]).then(function(res) {
+    var banner = document.getElementById('generatedInviteBanner');
+    var txt = document.getElementById('generatedInviteText');
+    if (banner && txt && res && res.inviteCode) {
+      txt.textContent = 'Invite for ' + res.email + ': ' + res.inviteCode + '  (Activate at https://radtraining.org/login → Activate Account)';
+      banner.classList.remove('hidden');
+    }
+    showToast('Invitation code generated for ' + email, 'success');
+    loadDashboard();
+  }).catch(function(err) {
+    showToast('Invite failed: ' + (err.message || err), 'error');
+  });
+}
+
+function adminResetPasswordPrompt(encodedEmail) {
+  var email = decodeURIComponent(encodedEmail);
+  var pwd = window.prompt('Set new password for ' + email + ' (minimum 10 characters):');
+  if (!pwd) return;
+  if (pwd.length < 10) return showToast('Password must be at least 10 characters.', 'error');
+  backendBridge.call('setUserPassword', [email, pwd]).then(function() {
+    showToast('Password set for ' + email, 'success');
+    loadDashboard();
+  }).catch(function(err) {
+    showToast('Set password failed: ' + (err.message || err), 'error');
+  });
+}
+
+function handleImportBackupFile(inputEl) {
+  var file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    try {
+      var parsed = JSON.parse(reader.result);
+      showToast('Importing JSON backup into Firestore...', 'info');
+      backendBridge.call('importFullBackup', [parsed]).then(function(res) {
+        var s = (res && res.stats) || {};
+        showToast('Backup imported: ' + (s.sections || 0) + ' sections, ' + (s.pathways || 0) + ' pathways, ' + (s.exams || 0) + ' exams, ' + (s.users || 0) + ' users.', 'success');
+        setTimeout(function() { window.location.reload(); }, 1200);
+      }).catch(function(err) {
+        showToast('Backup import failed: ' + (err.message || err), 'error');
+      });
+    } catch (e) {
+      showToast('Invalid JSON backup file.', 'error');
+    } finally {
+      inputEl.value = '';
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ========================================================================= */
 /* 17. SYSTEM BOOTSTRAP INITIALIZER                                          */
 /* ========================================================================= */
 window.onload = function() {
   if (window.lucide) lucide.createIcons();
+
+  if (window.mountCyberBrainLogo) {
+    window.mountCyberBrainLogo('#headerCyberBrainLogo', {
+      interactive: true,
+      showControls: false,
+      fastMode: false,
+      ariaLabel: 'Radiology Management LLC Interactive Logo'
+    });
+  }
 
   loadAndApplyUiText().then(function() {
     return backendBridge.call('getUserRole');
@@ -2802,6 +2956,9 @@ window.onload = function() {
       if (mobileEmailDisp) mobileEmailDisp.textContent = user.email + ' (' + currentUser.role + ')';
       var roleBadge = document.getElementById('userRoleBadge');
       if (roleBadge) roleBadge.textContent = currentUser.role;
+      if (user.mustChangePassword) {
+        openChangePasswordModal('You signed in using the temporary bootstrap password. Please set your personal password now.');
+      }
     }
     return backendBridge.call('getKnowledgeTree');
   }).then(function(tree) {
