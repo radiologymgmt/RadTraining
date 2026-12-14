@@ -1,25 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export interface CyberBrainLogoProps {
   /** CSS class for sizing/positioning (e.g. "w-full h-96" or "w-14 h-14 rounded-xl") */
   className?: string;
-  /** Toggle fast/overdrive animation speed */
+  /** Toggle fast/overdrive animation speed (defaults to false / slow) */
   fastMode?: boolean;
-  /** Show subtle floating interactive controls at the bottom */
-  showControls?: boolean;
+  /** Automatic shockwave pulse interval in seconds (defaults to 3; set 0 to disable) */
+  autoPulseSeconds?: number;
   /** Enable click/tap shockwave pulse and pointer 3D parallax */
   interactive?: boolean;
 }
 
 export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
   className = 'w-full h-96',
-  fastMode: initialFastMode = false,
-  showControls = false,
+  fastMode = false,
+  autoPulseSeconds = 3,
   interactive = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [fastMode, setFastMode] = useState(initialFastMode);
   const fastModeRef = useRef(fastMode);
 
   useEffect(() => {
@@ -56,6 +55,7 @@ export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
     // Animation state
     let lastTime = performance.now();
     let elapsed = 0;
+    let pulseTimer = 0;
     let wheelAngle = 0;
     let pulseIntensity = 0;
     let shockwaves: { r: number; alpha: number }[] = [];
@@ -269,6 +269,14 @@ export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
 
       const speedMult = fastModeRef.current ? 2.4 : 1.0;
       elapsed += dt * speedMult;
+
+      if (autoPulseSeconds > 0) {
+        pulseTimer += dt;
+        if (pulseTimer >= autoPulseSeconds) {
+          pulseTimer = pulseTimer % autoPulseSeconds;
+          triggerPulseRef.current();
+        }
+      }
 
       // Smooth exterior wheel rotation (slow & hypnotic)
       const wheelSpeed = (fastModeRef.current ? 0.22 : 0.075) + pulseIntensity * 0.25;
@@ -589,28 +597,6 @@ export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
       className={`relative overflow-hidden select-none ${interactive ? 'cursor-pointer' : ''} ${className}`}
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
-
-      {showControls && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/75 border border-cyan-400/30 backdrop-blur-md text-xs text-cyan-100 shadow-lg"
-        >
-          <button
-            type="button"
-            onClick={() => triggerPulseRef.current()}
-            className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 transition"
-          >
-            Pulse
-          </button>
-          <button
-            type="button"
-            onClick={() => setFastMode((prev) => !prev)}
-            className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 transition"
-          >
-            Speed: {fastMode ? 'Fast' : 'Slow'}
-          </button>
-        </div>
-      )}
     </div>
   );
 };

@@ -23,6 +23,7 @@
         fastMode: false,
         showControls: false,
         interactive: true,
+        autoPulseSeconds: 3,
         ariaLabel: 'Radiology Management LLC Interactive Logo',
       },
       options || {}
@@ -48,6 +49,7 @@
     if (!ctx) return null;
 
     var fastMode = Boolean(opts.fastMode);
+    var autoPulseSeconds = typeof opts.autoPulseSeconds === 'number' ? opts.autoPulseSeconds : 3;
     var width = container.clientWidth || 400;
     var height = container.clientHeight || 400;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -67,6 +69,7 @@
     // Animation state
     var lastTime = performance.now();
     var elapsed = 0;
+    var pulseTimer = 0;
     var wheelAngle = 0;
     var pulseIntensity = 0;
     var shockwaves = [];
@@ -322,6 +325,14 @@
       var speedMult = fastMode ? 2.4 : 1.0;
       elapsed += dt * speedMult;
 
+      if (autoPulseSeconds > 0) {
+        pulseTimer += dt;
+        if (pulseTimer >= autoPulseSeconds) {
+          pulseTimer = pulseTimer % autoPulseSeconds;
+          triggerPulse();
+        }
+      }
+
       var wheelSpeed = (fastMode ? 0.22 : 0.075) + pulseIntensity * 0.25;
       wheelAngle += dt * wheelSpeed;
       pulseIntensity = Math.max(0, pulseIntensity - dt * 1.1);
@@ -557,32 +568,6 @@
     container.addEventListener('pointermove', onPointerMove);
     container.addEventListener('pointerleave', onPointerLeave);
     container.addEventListener('click', onClick);
-
-    // Optional floating interactive controls
-    if (opts.showControls) {
-      var bar = document.createElement('div');
-      bar.className = 'absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1 rounded-full bg-slate-950/75 border border-cyan-400/30 backdrop-blur-md text-[11px] text-cyan-100 shadow-lg z-10';
-      bar.addEventListener('click', function (e) { e.stopPropagation(); });
-
-      var btnPulse = document.createElement('button');
-      btnPulse.type = 'button';
-      btnPulse.textContent = 'Pulse';
-      btnPulse.className = 'px-2.5 py-0.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 transition font-semibold';
-      btnPulse.addEventListener('click', triggerPulse);
-
-      var btnSpeed = document.createElement('button');
-      btnSpeed.type = 'button';
-      btnSpeed.textContent = 'Speed: ' + (fastMode ? 'Fast' : 'Slow');
-      btnSpeed.className = 'px-2.5 py-0.5 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 transition font-semibold';
-      btnSpeed.addEventListener('click', function () {
-        fastMode = !fastMode;
-        btnSpeed.textContent = 'Speed: ' + (fastMode ? 'Fast' : 'Slow');
-      });
-
-      bar.appendChild(btnPulse);
-      bar.appendChild(btnSpeed);
-      container.appendChild(bar);
-    }
 
     var io = null;
     if (typeof IntersectionObserver !== 'undefined') {

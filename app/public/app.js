@@ -669,8 +669,9 @@ function loadSectionData(secKey) {
     if (window.mountCyberBrainLogo) {
       window.mountCyberBrainLogo('#heroCyberBrainLogo', {
         interactive: true,
-        showControls: true,
+        showControls: false,
         fastMode: false,
+        autoPulseSeconds: 3,
         ariaLabel: 'Radiology Management LLC — Radiology Enterprise Training Hub Interactive Emblem'
       });
     }
