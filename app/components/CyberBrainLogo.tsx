@@ -264,7 +264,7 @@ export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
     };
 
     const drawFrame = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
       lastTime = now;
 
       const speedMult = fastModeRef.current ? 2.4 : 1.0;
@@ -386,10 +386,10 @@ export const CyberBrainLogo: React.FC<CyberBrainLogoProps> = ({
           }
 
           // Animated energy packet gliding outward along the trace
-          const progress = (elapsed * 0.32 + tr.delay) % 1;
+          const progress = (((elapsed * 0.32 + tr.delay) % 1) + 1) % 1;
           const totalSegs = tr.pts.length - 1;
           const scaledPos = progress * totalSegs;
-          const segIdx = Math.min(Math.floor(scaledPos), totalSegs - 1);
+          const segIdx = Math.max(0, Math.min(Math.floor(scaledPos), totalSegs - 1));
           const segT = scaledPos - segIdx;
           const [x1, y1] = tr.pts[segIdx];
           const [x2, y2] = tr.pts[segIdx + 1];

@@ -295,10 +295,10 @@
           }
         }
 
-        var progress = (elapsed * 0.32 + tr.delay) % 1;
+        var progress = (((elapsed * 0.32 + tr.delay) % 1) + 1) % 1;
         var totalSegs = tr.pts.length - 1;
         var scaledPos = progress * totalSegs;
-        var segIdx = Math.min(Math.floor(scaledPos), totalSegs - 1);
+        var segIdx = Math.max(0, Math.min(Math.floor(scaledPos), totalSegs - 1));
         var segT = scaledPos - segIdx;
         var p1 = tr.pts[segIdx];
         var p2 = tr.pts[segIdx + 1];
@@ -316,7 +316,7 @@
     }
 
     function drawFrame(now) {
-      var dt = Math.min((now - lastTime) / 1000, 0.1);
+      var dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
       lastTime = now;
 
       var speedMult = fastMode ? 2.4 : 1.0;
@@ -605,11 +605,18 @@
 
     var ro = null;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(function () { updateSize(); });
+      ro = new ResizeObserver(function () {
+        updateSize();
+        if (isVisible) {
+          cancelAnimationFrame(rafId);
+          drawFrame(performance.now());
+        }
+      });
       ro.observe(container);
     }
 
-    rafId = requestAnimationFrame(drawFrame);
+    // Draw first frame immediately and kick off animation loop
+    drawFrame(performance.now());
 
     function cleanup() {
       cancelAnimationFrame(rafId);
