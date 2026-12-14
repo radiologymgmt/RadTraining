@@ -1,24 +1,30 @@
-# Use official lightweight Node.js 20 Alpine image
-FROM node:20-alpine
+# Stage 1: Build compiled Tailwind CSS and local Lucide icon bundle
+FROM node:20-alpine AS builder
 
-# Set working directory inside container
 WORKDIR /usr/src/app
 
-# Copy package manifest and install production dependencies
-COPY --chown=node:node package*.json ./
-RUN npm install --omit=dev
+COPY package*.json ./
+RUN npm install
 
-# Copy application source and public web assets
-COPY --chown=node:node . .
+COPY . .
+RUN npm run build:assets && npm prune --omit=dev
 
-# Run as non-root user
+# Stage 2: Minimal non-root production runtime image
+FROM node:20-alpine
+
+WORKDIR /usr/src/app
+
+COPY --from=builder --chown=node:node /usr/src/app/package*.json ./
+COPY --from=builder --chown=node:node /usr/src/app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /usr/src/app/server.js ./
+COPY --from=builder --chown=node:node /usr/src/app/services ./services
+COPY --from=builder --chown=node:node /usr/src/app/public ./public
+
 USER node
 
-# Cloud Run automatically injects the PORT environment variable (default 8080)
 ENV PORT=8080
 ENV NODE_ENV=production
 
 EXPOSE 8080
 
-# Start unified Express server
 CMD ["npm", "start"]

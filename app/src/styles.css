@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #0b192e;
+  --bg-secondary: #112542;
+  --bg-tertiary: #18355c;
+  --bg-card: #0f213b;
+  --bg-input: #081426;
+  --border-color: #1e3f66;
+  --accent-teal: #34b6c4;
+  --accent-cyan: #2eaeb9;
+  --accent-cyan-bright: #5ce1ef;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+}
+
+/* High-Contrast Clinical Light Mode (Reading-Room Toggle) */
+html.theme-light {
+  --bg-primary: #f1f5f9;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #e2e8f0;
+  --bg-card: #ffffff;
+  --bg-input: #f8fafc;
+  --border-color: #cbd5e1;
+  --accent-teal: #0e7490;
+  --accent-cyan: #0891b2;
+  --accent-cyan-bright: #0284c7;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+}
+
+html.theme-light body {
+  background-color: #f1f5f9 !important;
+  background-image: none !important;
+  color: #0f172a !important;
+}
+
+html.theme-light header,
+html.theme-light aside,
+html.theme-light .glass-panel,
+html.theme-light .content-card {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+html.theme-light .bg-\[\#081426\],
+html.theme-light .bg-\[\#0b192e\],
+html.theme-light .bg-\[\#0f213b\],
+html.theme-light .bg-\[\#112542\],
+html.theme-light .bg-\[\#0d1e36\] {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
+html.theme-light .text-white,
+html.theme-light .text-slate-100,
+html.theme-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html.theme-light .text-slate-300,
+html.theme-light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.theme-light .text-cyan-300,
+html.theme-light .text-cyan-400,
+html.theme-light .text-\[\#5ce1ef\] {
+  color: #0e7490 !important;
+}
+
+html.theme-light .input-field {
+  background-color: #ffffff !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+/* Keep solid action buttons legible in Light Mode */
+html.theme-light button[class*="bg-cyan-600"],
+html.theme-light button[class*="bg-emerald-600"],
+html.theme-light button[class*="bg-sky-600"],
+html.theme-light button[class*="bg-rose-600"],
+html.theme-light button[class*="bg-indigo-600"],
+html.theme-light button[class*="bg-purple-600"],
+html.theme-light button[class*="from-cyan-"],
+html.theme-light a[class*="bg-cyan-600"] {
+  color: #ffffff !important;
+}
+
+/* Skeleton loading shimmer */
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(30, 63, 102, 0.28) 25%, rgba(56, 232, 255, 0.14) 50%, rgba(30, 63, 102, 0.28) 75%);
+  background-size: 200% 100%;
+  animation: radShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes radShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Printable Certificates & Executive Compliance Reports */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  header, aside, #toastContainer, .no-print {
+    display: none !important;
+  }
+  .print-only-sheet {
+    display: block !important;
+    position: static !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    border: 2px solid #0e7490 !important;
+  }
+}

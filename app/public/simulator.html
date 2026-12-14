@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Radiology Enterprise Training Hub | Clinical Sandbox Studio — Radiology Management LLC</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/radmgmt-logo.svg">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/app.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/assets/lucide.min.js"></script>
   <script src="/assets/cyber-brain-logo.js"></script>
 
   <style>
@@ -215,8 +215,12 @@
         <i data-lucide="volume-2" class="w-4 h-4"></i>
       </button>
 
-      <button onclick="exitSimulation()" class="text-rose-400 hover:text-rose-300 p-1" title="Return to Training Hub">
-        <i data-lucide="x-circle" class="w-5 h-5"></i>
+      <button onclick="exitSimulation()" class="px-2.5 py-1 bg-[#081426] hover:bg-[#112542] border border-[#1e3f66] text-slate-200 hover:text-white rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Return to Training Hub">
+        <i data-lucide="arrow-left" class="w-3.5 h-3.5 text-cyan-400"></i> <span class="hidden sm:inline">Back to Hub</span>
+      </button>
+
+      <button onclick="signOutFromSimulator()" class="px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 rounded-lg text-xs font-bold flex items-center gap-1 transition" title="Sign Out">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden lg:inline">Sign Out</span>
       </button>
     </div>
   </header>
@@ -578,9 +582,19 @@
           interactive: true,
           showControls: false,
           fastMode: false,
+          autoPulseSeconds: 3,
           ariaLabel: 'Radiology Management LLC Interactive Logo'
         });
       }
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+          closeStoryboardBuilderModal();
+          closeHowToGuideModal();
+          closeScenarioMetaModal();
+          closeAnalyticsModal();
+          closeConfirmDialog();
+        }
+      });
       document.getElementById('adminStudioControls').style.display = 'none';
       document.getElementById('roleBadge').innerText = 'Trainee Mode';
 
@@ -699,7 +713,7 @@
       document.getElementById('panelTerminalView').classList.add('hidden');
       document.getElementById('screenIndicatorBadge').innerText = 'Screen ' + ((step.screenIndex || 0) + 1);
       document.getElementById('stepCounterBadge').innerText = 'Step ' + (simState.currentStepIndex + 1) + '/' + sc.steps.length;
-      document.getElementById('panelPrompt').innerHTML = step.prompt;
+      document.getElementById('panelPrompt').textContent = step.prompt || '';
 
       var hasCustomMedia = renderStageBackground(step);
       var hotspotLayer = document.getElementById('hotspotLayer');
@@ -714,8 +728,8 @@
         if (ch.isCorrect) correctChoice = ch;
         var card = document.createElement('div');
         card.className = 'p-2.5 bg-[#081426] hover:bg-[#112542] border border-[#1e3f66] hover:border-cyan-400 rounded-xl cursor-pointer text-xs text-slate-100 transition flex items-center justify-between gap-2';
-        card.innerHTML = '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#0f213b] text-cyan-300 font-mono text-[10px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span><span>' + ch.text + '</span></div><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>';
-        card.setAttribute('data-whatif', ch.whatif || ch.feedback || ch.text);
+        card.innerHTML = '<div class="flex items-center gap-2"><span class="w-4 h-4 rounded bg-[#0f213b] text-cyan-300 font-mono text-[10px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span><span>' + escapeHtml(ch.text) + '</span></div><i data-lucide="chevron-right" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>';
+        card.setAttribute('data-whatif', ch.whatif || ch.feedback || ch.text || '');
         card.onclick = function() { executeChoice(ch); };
         choicesBox.appendChild(card);
 
@@ -728,7 +742,7 @@
           h.style.height = ch.hotspot.hPct + '%';
           h.innerHTML = '<span class="hotspot-badge">' + (idx + 1) + '</span>';
           if (ch.isCorrect) h.dataset.isCorrectTarget = 'true';
-          h.setAttribute('data-whatif', ch.whatif || ch.text);
+          h.setAttribute('data-whatif', ch.whatif || ch.text || '');
           h.onclick = function(e) { e.stopPropagation(); if (simState.mode !== 'whatif') executeChoice(ch); };
           hotspotLayer.appendChild(h);
         }
@@ -741,7 +755,7 @@
         if (correctChoice) {
           fbBox.classList.remove('hidden');
           fbBox.className = 'p-3 rounded-xl text-xs font-medium border bg-amber-950/60 border-amber-400/50 text-amber-200';
-          fbBox.innerHTML = '<strong>Guided Show Me:</strong> Watch the highlighted target. Recommended action: <em>' + correctChoice.text + '</em>';
+          fbBox.innerHTML = '<strong>Guided Show Me:</strong> Watch the highlighted target. Recommended action: <em>' + escapeHtml(correctChoice.text) + '</em>';
           simState.showMeTimer = setTimeout(function() { executeChoice(correctChoice); }, 5500);
         }
       } else if (simState.mode === 'try') {
@@ -754,14 +768,14 @@
       if (simState.showMeTimer) clearTimeout(simState.showMeTimer);
 
       var step = simState.currentScenario.steps[simState.currentStepIndex];
-      backendBridge.call('submitScenarioDecisionStep', [simState.userEmail, simState.scenarioId, step.id, ch.id]).then(function(res) {
+      backendBridge.call('submitScenarioDecisionStep', [simState.scenarioId, step.id, ch.id]).then(function(res) {
         if (simState.mode === 'test' && res.isCorrect) simState.score += (res.scoreAwarded || 10);
         var fbBox = document.getElementById('panelFeedback');
         fbBox.classList.remove('hidden');
         fbBox.className = res.isCorrect
           ? 'p-3 rounded-xl text-xs font-medium border bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
           : 'p-3 rounded-xl text-xs font-medium border bg-rose-950/60 border-rose-500/40 text-rose-200';
-        fbBox.innerHTML = (res.isCorrect ? '<strong>✓ Verified:</strong> ' : '<strong>✗ Deviation:</strong> ') + res.feedback;
+        fbBox.innerHTML = (res.isCorrect ? '<strong>✓ Verified:</strong> ' : '<strong>✗ Deviation:</strong> ') + escapeHtml(res.feedback);
 
         setTimeout(function() {
           if (!res.isCorrect && simState.mode === 'try') return;
@@ -772,20 +786,40 @@
     }
 
     function renderTerminalEvaluation() {
-      var pct = simState.maxScore > 0 ? Math.round((simState.score / simState.maxScore) * 100) : 100;
-      var passed = (simState.mode !== 'test') ? true : (pct >= 85);
-      if (simState.mode === 'test') {
-        backendBridge.call('submitSimulatorFinalResult', [simState.userEmail, simState.scenarioId, pct, passed]);
-      }
-
       document.getElementById('panelStepView').classList.add('hidden');
       var terminal = document.getElementById('panelTerminalView');
       terminal.classList.remove('hidden');
-      terminal.innerHTML =
-        '<h3 class="text-sm font-bold text-white">' + (passed ? 'Workflow Accredited' : 'Retake Recommended') + '</h3>' +
-        (simState.mode === 'test' ? '<div class="font-mono text-xl font-bold ' + (passed ? 'text-emerald-400' : 'text-rose-400') + '">' + pct + '% Evaluation Score</div>' : '') +
-        '<p class="text-xs text-slate-300">Telemetry saved to Cloud Firestore.</p>' +
-        '<div class="flex gap-2 pt-2"><button onclick="switchScenario(\'' + simState.scenarioId + '\')" class="flex-1 py-1.5 bg-[#112542] text-slate-200 font-bold text-xs rounded-lg">Restart</button><button onclick="exitSimulation()" class="flex-1 py-1.5 bg-cyan-600 text-white font-bold text-xs rounded-lg">Return to Hub</button></div>';
+
+      function renderSummary(pct, passed, certId) {
+        var certBadge = certId
+          ? '<div class="text-[10px] font-mono text-cyan-300 bg-cyan-950/60 border border-cyan-500/30 rounded-lg py-1 px-2">Certificate ID: ' + escapeHtml(certId) + '</div>'
+          : '';
+        terminal.innerHTML =
+          '<h3 class="text-sm font-bold text-white">' + (passed ? 'Workflow Accredited' : 'Retake Recommended') + '</h3>' +
+          (simState.mode === 'test' ? '<div class="font-mono text-xl font-bold ' + (passed ? 'text-emerald-400' : 'text-rose-400') + '">' + escapeHtml(pct) + '% Evaluation Score</div>' : '') +
+          certBadge +
+          '<p class="text-xs text-slate-300">Server-verified telemetry saved to Cloud Firestore.</p>' +
+          '<div class="flex gap-2 pt-2"><button id="btnSimRestart" type="button" class="flex-1 py-1.5 bg-[#112542] text-slate-200 font-bold text-xs rounded-lg">Restart</button><button id="btnSimReturnHub" type="button" class="flex-1 py-1.5 bg-cyan-600 text-white font-bold text-xs rounded-lg">Return to Hub</button></div>';
+        var restartBtn = document.getElementById('btnSimRestart');
+        var returnBtn = document.getElementById('btnSimReturnHub');
+        if (restartBtn) restartBtn.addEventListener('click', function() { switchScenario(simState.scenarioId); });
+        if (returnBtn) returnBtn.addEventListener('click', exitSimulation);
+      }
+
+      if (simState.mode === 'test') {
+        terminal.innerHTML = '<p class="text-xs text-cyan-300 font-mono animate-pulse">Calculating server-verified competency score...</p>';
+        backendBridge.call('submitSimulatorFinalResult', [simState.scenarioId])
+          .then(function(rec) {
+            renderSummary(rec.numericScore, Boolean(rec.passed), rec.certificateId || '');
+          })
+          .catch(function(err) {
+            showToast(err.message || 'Unable to save final score.', 'error');
+            var fallbackPct = simState.maxScore > 0 ? Math.round((simState.score / simState.maxScore) * 100) : 0;
+            renderSummary(fallbackPct, fallbackPct >= 85, '');
+          });
+      } else {
+        renderSummary(100, true, '');
+      }
     }
 
     function setMode(mode) {
@@ -1180,8 +1214,8 @@
     }
 
     function openScenarioMetaModal() {
-      document.getElementById('smCategorySelect').innerHTML = simState.domains.map(function(d) { return '<option value="' + d + '">' + d + '</option>'; }).join('');
-      document.getElementById('smPathwaySelect').innerHTML = '<option value="">Standalone</option>' + simState.pathways.map(function(p) { return '<option value="' + p.id + '">' + p.title + '</option>'; }).join('');
+      document.getElementById('smCategorySelect').innerHTML = simState.domains.map(function(d) { return '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>'; }).join('');
+      document.getElementById('smPathwaySelect').innerHTML = '<option value="">Standalone</option>' + simState.pathways.map(function(p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.title) + '</option>'; }).join('');
       document.getElementById('smTitleInput').value = '';
       document.getElementById('smDescInput').value = '';
       document.getElementById('scenarioMetaModal').classList.remove('hidden');
@@ -1222,7 +1256,7 @@
       document.getElementById('analyticsModal').classList.remove('hidden');
       backendBridge.call('getSimulatorAnalytics').then(function(stats) {
         document.getElementById('analyticsContentArea').innerHTML =
-          '<div class="grid grid-cols-2 gap-3"><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">Total Interactions</div><div class="text-xl font-extrabold text-white mt-1">' + stats.totalAttempts + '</div></div><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">First-Attempt Accuracy</div><div class="text-xl font-extrabold text-emerald-400 mt-1">' + stats.accuracyRate + '%</div></div></div>';
+          '<div class="grid grid-cols-2 gap-3"><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">Total Interactions</div><div class="text-xl font-extrabold text-white mt-1">' + escapeHtml(stats.totalAttempts) + '</div></div><div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66]"><div class="text-[10px] font-tech text-slate-300 uppercase">First-Attempt Accuracy</div><div class="text-xl font-extrabold text-emerald-400 mt-1">' + escapeHtml(stats.accuracyRate) + '%</div></div></div>';
       });
     }
     function closeAnalyticsModal() { document.getElementById('analyticsModal').classList.add('hidden'); }
@@ -1233,7 +1267,7 @@
         if (simState.mode !== 'whatif') return;
         var target = e.target.closest('[data-whatif]');
         if (!target) return;
-        tooltip.innerHTML = '<strong class="text-purple-300 block mb-1">Downstream Clinical Impact:</strong>' + target.getAttribute('data-whatif');
+        tooltip.innerHTML = '<strong class="text-purple-300 block mb-1">Downstream Clinical Impact:</strong>' + escapeHtml(target.getAttribute('data-whatif') || '');
         tooltip.style.display = 'block';
         tooltip.style.left = Math.min(window.innerWidth - 300, e.clientX + 14) + 'px';
         tooltip.style.top = Math.min(window.innerHeight - 100, e.clientY + 14) + 'px';
@@ -1253,6 +1287,12 @@
 
     function exitSimulation() {
       window.location.href = '/';
+    }
+
+    function signOutFromSimulator() {
+      fetch('/api/auth/logout', { method: 'POST' })
+        .catch(function() {})
+        .finally(function() { window.location.href = '/login'; });
     }
   </script>
 </body>

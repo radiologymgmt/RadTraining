@@ -4,12 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sign In | Radiology Enterprise Training Hub — Radiology Management LLC</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/radmgmt-logo.svg">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/app.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/assets/lucide.min.js"></script>
   <script src="/assets/cyber-brain-logo.js"></script>
   <style>
     body {
@@ -184,6 +184,29 @@
       function hideAlert() {
         var el = document.getElementById('authAlert');
         el.className = 'hidden rounded-xl p-3 text-xs font-medium border';
+      }
+
+      // Auto-populate 1-click Activation Link parameters or display session notices
+      var reasonParam = params.get('reason');
+      if (reasonParam === 'suspended') {
+        showAlert('Your account has been suspended. Please contact an administrator.', true);
+      } else if (reasonParam === 'session_expired') {
+        showAlert('Your session was signed out for security. Please sign in again.', true);
+      }
+
+      var tabParam = (params.get('tab') || '').toLowerCase();
+      var emailParam = params.get('email') || '';
+      var codeParam = params.get('code') || '';
+      if (tabParam === 'activate' || codeParam) {
+        window.switchAuthTab('activate');
+        if (emailParam) document.getElementById('actEmail').value = emailParam;
+        if (codeParam) document.getElementById('actInviteCode').value = codeParam.toUpperCase();
+        setTimeout(function () {
+          var pwdField = document.getElementById('actPassword');
+          if (pwdField && emailParam && codeParam) pwdField.focus();
+        }, 120);
+      } else if (emailParam) {
+        document.getElementById('loginEmail').value = emailParam;
       }
 
       window.handleSignInSubmit = function (e) {

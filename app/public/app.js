@@ -163,10 +163,12 @@ function updateEditorModeUI() {
   if (mnavDashboard) mnavDashboard.classList.toggle('hidden', !userIsAdminOrManager);
 
   var dashTabUsers = document.getElementById('dash-tab-users');
+  var dashTabMedia = document.getElementById('dash-tab-media');
   var dashTabRestore = document.getElementById('dash-tab-restore');
   var dashTabSettings = document.getElementById('dash-tab-settings');
   var btnSyncFirestore = document.getElementById('btnSyncFirestore');
   if (dashTabUsers) dashTabUsers.classList.toggle('hidden', !userIsAdmin);
+  if (dashTabMedia) dashTabMedia.classList.toggle('hidden', !userIsAdmin);
   if (dashTabRestore) dashTabRestore.classList.toggle('hidden', !userIsAdmin);
   if (dashTabSettings) dashTabSettings.classList.toggle('hidden', !userIsAdmin);
   if (btnSyncFirestore) btnSyncFirestore.classList.toggle('hidden', !userIsAdmin);
@@ -185,15 +187,12 @@ function toggleMobileNavDrawer(forceState) {
 
 function toggleKnowledgeSidebar(forceState) {
   var sidebar = document.getElementById('knowledgeSidebar');
+  var backdrop = document.getElementById('knowledgeSidebarBackdrop');
   if (!sidebar) return;
-  if (typeof forceState === 'boolean') {
-    sidebar.classList.toggle('hidden', !forceState);
-    sidebar.classList.toggle('flex', forceState);
-  } else {
-    var willShow = sidebar.classList.contains('hidden');
-    sidebar.classList.toggle('hidden', !willShow);
-    sidebar.classList.toggle('flex', willShow);
-  }
+  var willShow = typeof forceState === 'boolean' ? forceState : sidebar.classList.contains('hidden');
+  sidebar.classList.toggle('hidden', !willShow);
+  sidebar.classList.toggle('flex', willShow);
+  if (backdrop) backdrop.classList.toggle('hidden', !willShow);
 }
 
 /* ========================================================================= */
@@ -221,6 +220,7 @@ function switchMainView(viewName) {
 
   if (viewName === 'pathways') loadPathwaysView();
   if (viewName === 'exams') loadUserAssignedExams();
+  if (viewName === 'credentials' && typeof window.loadMyCredentialsView === 'function') window.loadMyCredentialsView();
   if (viewName === 'simulator') loadBuiltInSimScenario(currentSimScenarioKey);
   if (viewName === 'recorder') populateRecorderSectionSelect();
   if (viewName === 'dashboard') loadDashboardView();
@@ -243,9 +243,12 @@ function switchDashTab(tabName) {
     active.classList.add('text-white', 'bg-cyan-600', 'shadow', 'font-bold');
   }
 
+  if (tabName === 'analytics' && typeof window.loadComplianceAnalyticsTab === 'function') window.loadComplianceAnalyticsTab();
   if (tabName === 'assessments') renderAdminExamsList();
   if (tabName === 'pathways') renderAdminPathwaysList();
   if (tabName === 'dops') renderDopsTable();
+  if (tabName === 'media' && typeof window.loadMediaLibraryTab === 'function') window.loadMediaLibraryTab();
+  if (tabName === 'audit' && typeof window.loadAuditLogsTab === 'function') window.loadAuditLogsTab();
   if (tabName === 'restore') renderRestorePointsList();
   if (tabName === 'settings') populateSystemSettingsForm();
 }
@@ -685,27 +688,66 @@ function loadSectionData(secKey) {
   updateSectionCompleteButtonState();
   expandParentsOfSection(secKey);
   renderSidebarTree();
-  container.innerHTML = '<div class="p-8 text-center text-xs text-slate-300 italic">Loading clinical protocols for ' + escapeHtml(secKey) + '...</div>';
+  if (window.innerWidth < 768) toggleKnowledgeSidebar(false);
+  var verBadge = document.getElementById('activeSectionVersionBadge');
+  if (verBadge) verBadge.classList.add('hidden');
+  container.innerHTML =
+    '<div class="space-y-4">' +
+      '<div class="h-24 rounded-2xl skeleton-shimmer border border-[#1e3f66]"></div>' +
+      '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+        '<div class="h-52 rounded-2xl skeleton-shimmer border border-[#1e3f66]"></div>' +
+        '<div class="h-52 rounded-2xl skeleton-shimmer border border-[#1e3f66]"></div>' +
+      '</div>' +
+    '</div>';
 
   backendBridge.call('getHubData', [secKey]).then(function(data) {
     window.activeSectionData = data || {};
     document.getElementById('breadcrumbText').textContent = data.breadcrumb || ('Sections > ' + secKey);
     document.getElementById('activeSectionTitle').textContent = data.title || secKey;
 
+    if (verBadge) {
+      var vNum = data.version || '1.0';
+      var nextRev = data.nextReviewDate || '';
+      var isReviewDue = nextRev && (Date.parse(nextRev) < Date.now() + 30 * 86400000);
+      verBadge.textContent = 'SOP v' + vNum + (nextRev ? (' • Review ' + nextRev) : '');
+      verBadge.className = isReviewDue
+        ? 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-500/40'
+        : 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-500/40';
+    }
+
     var editorActive = isEditorActive();
     var videos = data.videos || [];
     var docs = data.documents || [];
     var links = data.links || [];
     var steps = data.textSections || [];
+    var revisions = Array.isArray(data.revisions) ? data.revisions : [];
 
     var highlightsHtml =
       '<div class="glass-card p-4 rounded-xl border-l-4 border-l-cyan-400 space-y-2">' +
-        '<div class="flex justify-between items-center">' +
+        '<div class="flex justify-between items-center gap-2">' +
           '<span class="font-tech text-xs uppercase font-bold text-cyan-400 flex items-center gap-1.5"><i data-lucide="target" class="w-4 h-4"></i> Clinical Objectives &amp; Highlights</span>' +
           (editorActive ? '<button onclick="openEditHighlightsModal()" class="text-slate-300 hover:text-amber-400 text-xs flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i> Edit</button>' : '') +
         '</div>' +
         '<p class="text-xs text-slate-200 leading-relaxed">' + escapeHtml(data.highlights || ('Clinical directives for ' + secKey)) + '</p>' +
+        (revisions.length ? (
+          '<details class="pt-1.5 border-t border-[#1e3f66]/60 text-[10px] text-slate-400">' +
+            '<summary class="cursor-pointer hover:text-cyan-300 font-mono">SOP Revision History (' + revisions.length + ')</summary>' +
+            '<div class="mt-1.5 space-y-1 font-mono">' +
+              revisions.slice(0, 5).map(function(rev) {
+                return '<div>v' + escapeHtml(rev.version) + ' • ' + escapeHtml((rev.updatedAt || '').slice(0, 10)) + ' • ' + escapeHtml(rev.updatedBy || '') + ' — ' + escapeHtml(rev.note || '') + '</div>';
+              }).join('') +
+            '</div>' +
+          '</details>'
+        ) : '') +
       '</div>';
+
+    var renderScriptStepWithChapters = function(stepText, videoElId) {
+      var raw = String(stepText || '');
+      var m = raw.match(/\[(\d{1,2}):(\d{2})\]/);
+      if (!m) return '<span>' + escapeHtml(raw) + '</span>';
+      var secs = (parseInt(m[1], 10) * 60) + parseInt(m[2], 10);
+      return '<button type="button" onclick="seekSectionVideo(\'' + videoElId + '\', ' + secs + ')" class="px-1.5 py-0.5 rounded bg-cyan-950 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/40 font-mono text-[10px] font-bold shrink-0 transition">' + escapeHtml(m[0]) + '</button><span>' + escapeHtml(raw.replace(m[0], '').trim()) + '</span>';
+    };
 
     var videosHtml =
       '<div class="space-y-3">' +
@@ -715,6 +757,7 @@ function loadSectionData(secKey) {
         '</div>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
           videos.map(function(v, vIdx) {
+            var videoElId = 'secVideoPlayer_' + vIdx;
             var isExpiredBlob = v.url && v.url.indexOf('blob:') === 0;
             var driveId = extractGoogleDriveFileId(v.url);
             var safeVideoUrl = safeUrl(v.url);
@@ -737,7 +780,7 @@ function loadSectionData(secKey) {
               var mediaFrag = (v.startTime || v.endTime) ? ('#t=' + (Number(v.startTime) || 0) + (Number(v.endTime) > Number(v.startTime) ? ',' + Number(v.endTime) : '')) : '';
               playerHtml =
                 '<div class="aspect-video bg-black relative flex items-center justify-center rounded-xl overflow-hidden border border-[#1e3f66]">' +
-                  '<video src="' + escapeHtml(safeVideoUrl) + mediaFrag + '" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>' +
+                  '<video id="' + videoElId + '" src="' + escapeHtml(safeVideoUrl) + mediaFrag + '" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>' +
                 '</div>';
             } else {
               playerHtml =
@@ -745,6 +788,8 @@ function loadSectionData(secKey) {
                   'No video stream configured' +
                 '</div>';
             }
+
+            var scriptLines = (v.steps && v.steps.length) ? v.steps : (v.script ? String(v.script).split(/\n+/).filter(Boolean) : []);
 
             return '<div class="glass-card rounded-xl overflow-hidden border border-[#1e3f66] flex flex-col justify-between p-3.5 space-y-3">' +
               playerHtml +
@@ -755,18 +800,18 @@ function loadSectionData(secKey) {
                     '<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40">' + (driveId ? 'Google Drive' : 'Cloud Storage') + '</span>' +
                   '</div>' +
                   '<p class="text-[11px] text-slate-300">' + escapeHtml(v.desc || '') + '</p>' +
-                  ((v.script || (v.steps && v.steps.length)) ?
+                  (scriptLines.length ?
                     ('<details class="pt-2 text-xs border-t border-[#1e3f66]/60 mt-2">' +
                       '<summary class="cursor-pointer text-cyan-300 font-bold hover:underline select-none flex items-center gap-1.5 text-[11px] py-1">' +
-                        '<i data-lucide="scroll-text" class="w-3.5 h-3.5"></i> Attached Walkthrough Script (' + (v.steps ? v.steps.length : '1') + ' Steps)' +
+                        '<i data-lucide="scroll-text" class="w-3.5 h-3.5"></i> Walkthrough Chapters &amp; Script (' + scriptLines.length + ' Steps)' +
                       '</summary>' +
                       '<div class="mt-2 p-2.5 bg-[#081426] rounded-xl border border-cyan-500/30 space-y-1.5 max-h-48 overflow-y-auto">' +
-                        ((v.steps && v.steps.length) ? v.steps.map(function(st, stIdx) {
+                        scriptLines.map(function(st, stIdx) {
                           return '<div class="p-2 bg-[#0f213b] rounded-lg border border-[#1e3f66] text-[11px] text-slate-200 flex items-start gap-2 leading-relaxed">' +
                             '<span class="font-mono text-cyan-300 font-bold shrink-0 text-[10px] bg-cyan-950 px-1 rounded">#' + (stIdx + 1) + '</span>' +
-                            '<span>' + escapeHtml(st) + '</span>' +
+                            renderScriptStepWithChapters(st, videoElId) +
                           '</div>';
-                        }).join('') : '<p class="text-[11px] text-slate-200 whitespace-pre-line leading-relaxed">' + escapeHtml(v.script) + '</p>') +
+                        }).join('') +
                       '</div>' +
                     '</details>') : '') +
                 '</div>' +
@@ -808,21 +853,26 @@ function loadSectionData(secKey) {
       '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
         '<div class="space-y-2.5">' +
           '<div class="flex justify-between items-center">' +
-            '<span class="font-tech text-xs uppercase font-bold text-slate-200 flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400"></i> SOP Manuals</span>' +
-            (editorActive ? '<button onclick="openSectionContentModal(\'doc\', \'create\')" class="text-xs text-cyan-400 hover:underline font-semibold">+ Add SOP</button>' : '') +
+            '<span class="font-tech text-xs uppercase font-bold text-slate-200 flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400"></i> SOP Manuals &amp; PDFs</span>' +
+            (editorActive ? '<button onclick="openSectionContentModal(\'doc\', \'create\')" class="text-xs text-cyan-400 hover:underline font-semibold">+ Add / Upload PDF</button>' : '') +
           '</div>' +
           '<div class="space-y-1.5">' +
             docs.map(function(d, dIdx) {
-              return '<div class="p-2.5 bg-[#081426] rounded-xl border border-[#1e3f66] flex items-center justify-between">' +
-                '<div class="space-y-0.5">' +
-                  '<a href="' + escapeHtml(safeUrl(d.url)) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-white hover:text-cyan-400 flex items-center gap-1.5"><i data-lucide="file" class="w-3.5 h-3.5 text-cyan-400"></i> ' + escapeHtml(d.title) + '</a>' +
+              var docSafeUrl = safeUrl(d.url);
+              var isInlinePdf = docSafeUrl.indexOf('/api/media/') === 0 || /\.pdf(\?|$)/i.test(docSafeUrl);
+              return '<div class="p-2.5 bg-[#081426] rounded-xl border border-[#1e3f66] flex items-center justify-between gap-2">' +
+                '<div class="space-y-0.5 min-w-0">' +
+                  (isInlinePdf && docSafeUrl !== '#'
+                    ? '<button type="button" onclick="openInlinePdfViewer(\'' + encodeURIComponent(d.title || 'SOP Manual') + '\', \'' + encodeURIComponent(docSafeUrl) + '\')" class="text-xs font-semibold text-white hover:text-cyan-400 flex items-center gap-1.5 text-left"><i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i> <span class="truncate">' + escapeHtml(d.title) + '</span></button>'
+                    : '<a href="' + escapeHtml(docSafeUrl) + '" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-white hover:text-cyan-400 flex items-center gap-1.5"><i data-lucide="file" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i> <span class="truncate">' + escapeHtml(d.title) + '</span></a>') +
                   '<p class="text-[10px] text-slate-300">' + escapeHtml(d.desc || '') + '</p>' +
                 '</div>' +
-                (editorActive ?
-                  '<div class="flex gap-1.5">' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                  (isInlinePdf && docSafeUrl !== '#' ? '<button type="button" onclick="openInlinePdfViewer(\'' + encodeURIComponent(d.title || 'SOP Manual') + '\', \'' + encodeURIComponent(docSafeUrl) + '\')" class="px-2 py-0.5 rounded bg-cyan-950 hover:bg-cyan-800 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold">View PDF</button>' : '') +
+                  (editorActive ?
                     '<button onclick="openSectionContentModal(\'doc\', \'edit\', ' + dIdx + ')" class="text-slate-300 hover:text-amber-400"><i data-lucide="pencil" class="w-3 h-3"></i></button>' +
-                    '<button onclick="deleteSectionItem(\'doc\', ' + dIdx + ')" class="text-slate-300 hover:text-rose-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>' +
-                  '</div>' : '') +
+                    '<button onclick="deleteSectionItem(\'doc\', ' + dIdx + ')" class="text-slate-300 hover:text-rose-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>' : '') +
+                '</div>' +
               '</div>';
             }).join('') +
           '</div>' +
@@ -1518,7 +1568,7 @@ function renderAdminExamsList() {
 function openExamBuilder(mode, examId) {
   var sel = document.getElementById('ebPathwaySelect');
   sel.innerHTML = '<option value="">None / Standalone Assessment</option>' + (window.hubState.pathways || []).map(function(p) {
-    return '<option value="' + p.id + '">' + p.title + '</option>';
+    return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.title) + '</option>';
   }).join('');
 
   document.getElementById('ebQuestionsContainer').innerHTML = '';
@@ -1529,13 +1579,23 @@ function openExamBuilder(mode, examId) {
       document.getElementById('ebExamTitle').value = existing.title || '';
       document.getElementById('ebPathwaySelect').value = existing.pathwayId || '';
       document.getElementById('ebPassingScore').value = existing.passingScore || 85;
+      if (document.getElementById('ebTimeLimitMinutes')) document.getElementById('ebTimeLimitMinutes').value = existing.timeLimitMinutes || 0;
+      if (document.getElementById('ebMaxAttempts')) document.getElementById('ebMaxAttempts').value = existing.maxAttempts || 0;
+      if (document.getElementById('ebCooldownHours')) document.getElementById('ebCooldownHours').value = existing.cooldownHours || 0;
+      if (document.getElementById('ebShuffleQuestions')) document.getElementById('ebShuffleQuestions').checked = Boolean(existing.shuffleQuestions);
+      if (document.getElementById('ebShuffleOptions')) document.getElementById('ebShuffleOptions').checked = Boolean(existing.shuffleOptions);
       document.getElementById('examBuilderHeader').innerText = 'Edit Assessment';
-      (existing.questions || []).forEach(function(q) { addExamBuilderQuestion(q.q, q.options || [], q.correct || 0); });
+      (existing.questions || []).forEach(function(q) { addExamBuilderQuestion(q.q, q.options || [], q.correct || 0, q.remediationSection || ''); });
     }
   } else {
     document.getElementById('ebEditExamId').value = '';
     document.getElementById('ebExamTitle').value = '';
     document.getElementById('ebPassingScore').value = 85;
+    if (document.getElementById('ebTimeLimitMinutes')) document.getElementById('ebTimeLimitMinutes').value = 0;
+    if (document.getElementById('ebMaxAttempts')) document.getElementById('ebMaxAttempts').value = 0;
+    if (document.getElementById('ebCooldownHours')) document.getElementById('ebCooldownHours').value = 0;
+    if (document.getElementById('ebShuffleQuestions')) document.getElementById('ebShuffleQuestions').checked = false;
+    if (document.getElementById('ebShuffleOptions')) document.getElementById('ebShuffleOptions').checked = false;
     document.getElementById('ebPathwaySelect').value = '';
     document.getElementById('examBuilderHeader').innerText = 'Create Assessment';
     addExamBuilderQuestion();
@@ -1548,7 +1608,7 @@ function closeExamBuilder() {
   document.getElementById('examBuilderModal').classList.add('hidden');
 }
 
-function addExamBuilderQuestion(qText, optionsArray, correctIndex) {
+function addExamBuilderQuestion(qText, optionsArray, correctIndex, remediationSection) {
   var c = document.getElementById('ebQuestionsContainer');
   var displayNum = c.children.length + 1;
   var qUid = ++_ebQuestionCounter;
@@ -1572,7 +1632,8 @@ function addExamBuilderQuestion(qText, optionsArray, correctIndex) {
     '<button onclick="this.closest(\'.eb-question-block\').remove()" class="text-rose-400 hover:underline flex items-center gap-1"><i data-lucide="trash-2" class="w-3 h-3"></i> Remove</button>' +
     '</div>' +
     '<div><label class="text-[10px] text-slate-300 font-semibold">Question Prompt</label><textarea placeholder="Enter clinical question prompt..." class="w-full input-field p-2 rounded text-xs eb-q mt-0.5 h-16">' + escapeHtml(qText || '') + '</textarea></div>' +
-    '<div class="space-y-1.5"><div class="text-[10px] text-slate-300 font-semibold flex items-center justify-between"><span>Multiple Choice Options</span><span class="text-[9px] text-emerald-400 font-tech">Select radio button for correct answer</span></div>' + optionsHtml + '</div>';
+    '<div class="space-y-1.5"><div class="text-[10px] text-slate-300 font-semibold flex items-center justify-between"><span>Multiple Choice Options</span><span class="text-[9px] text-emerald-400 font-tech">Select radio button for correct answer</span></div>' + optionsHtml + '</div>' +
+    '<div><label class="text-[10px] text-slate-300 font-semibold">Remediation SOP Section (Optional — shown if missed)</label><input type="text" placeholder="e.g., eGFR Screening & Metformin Holds" class="w-full input-field p-1.5 rounded text-xs eb-rem mt-0.5" value="' + escapeHtml(remediationSection || '') + '"></div>';
 
   c.appendChild(div);
   if (window.lucide) lucide.createIcons();
@@ -1582,6 +1643,11 @@ function saveExamSubmit() {
   var title = document.getElementById('ebExamTitle').value.trim();
   var pwId = document.getElementById('ebPathwaySelect').value;
   var passing = parseInt(document.getElementById('ebPassingScore').value, 10) || 85;
+  var timeLimitMinutes = parseInt((document.getElementById('ebTimeLimitMinutes') || {}).value, 10) || 0;
+  var maxAttempts = parseInt((document.getElementById('ebMaxAttempts') || {}).value, 10) || 0;
+  var cooldownHours = parseInt((document.getElementById('ebCooldownHours') || {}).value, 10) || 0;
+  var shuffleQuestions = Boolean((document.getElementById('ebShuffleQuestions') || {}).checked);
+  var shuffleOptions = Boolean((document.getElementById('ebShuffleOptions') || {}).checked);
   var editId = document.getElementById('ebEditExamId').value;
   var container = document.getElementById('ebQuestionsContainer');
   var questions = [];
@@ -1597,15 +1663,33 @@ function saveExamSubmit() {
     }
     var radioSelected = card.querySelector('input[type="radio"]:checked');
     var correctIdx = radioSelected ? parseInt(radioSelected.value, 10) : 0;
+    var remInput = card.querySelector('.eb-rem');
+    var remediationSection = remInput ? remInput.value.trim() : '';
     if (qText && options.length >= 2) {
-      questions.push({ q: qText, options: options, correct: (correctIdx < options.length) ? correctIdx : 0 });
+      questions.push({
+        q: qText,
+        options: options,
+        correct: (correctIdx < options.length) ? correctIdx : 0,
+        remediationSection: remediationSection
+      });
     }
   }
 
   if (!title) return showToast('Please enter an assessment title', 'error');
   if (!questions.length) return showToast('Add at least one question with at least two options', 'error');
 
-  backendBridge.call('saveExam', [{ id: editId || ('exam_' + Date.now()), title: title, pathwayId: pwId, passingScore: passing, questions: questions }]).then(function(updatedExams) {
+  backendBridge.call('saveExam', [{
+    id: editId || ('exam_' + Date.now()),
+    title: title,
+    pathwayId: pwId,
+    passingScore: passing,
+    timeLimitMinutes: timeLimitMinutes,
+    maxAttempts: maxAttempts,
+    cooldownHours: cooldownHours,
+    shuffleQuestions: shuffleQuestions,
+    shuffleOptions: shuffleOptions,
+    questions: questions
+  }]).then(function(updatedExams) {
     window.hubState.exams = updatedExams;
     closeExamBuilder();
     renderAdminExamsList();
@@ -1632,17 +1716,18 @@ function loadUserAssignedExams() {
     }
     container.innerHTML = assignedList.map(function(item) {
       var exam = item.exam;
-      var isLocked = item.unlocked === false;
+      var isLocked = item.unlocked === false || Boolean(item.attemptsExhausted) || Boolean(item.cooldownUntil);
       var statusColor = isLocked ? 'bg-amber-950 text-amber-300 border-amber-500/40' : ((item.status === 'Passed') ? 'bg-emerald-950 text-emerald-300 border-emerald-500/40' : (item.status === 'Retake Required' ? 'bg-rose-950 text-rose-300 border-rose-500/40' : 'bg-cyan-950 text-cyan-300 border-cyan-500/40'));
-      return '<div class="glass-card p-5 rounded-2xl space-y-4 border border-[#1e3f66] flex flex-col justify-between ' + (isLocked ? 'opacity-70' : '') + '">' +
+      return '<div class="glass-card p-5 rounded-2xl space-y-4 border border-[#1e3f66] flex flex-col justify-between ' + (isLocked ? 'opacity-75' : '') + '">' +
         '<div class="space-y-2">' +
-          '<div class="flex justify-between items-start"><h3 class="font-bold text-sm text-white">' + escapeHtml(exam.title) + '</h3><span class="text-[10px] font-mono px-2 py-0.5 rounded border ' + statusColor + '">' + escapeHtml(item.status) + '</span></div>' +
+          '<div class="flex justify-between items-start gap-2"><h3 class="font-bold text-sm text-white">' + escapeHtml(exam.title) + '</h3><span class="text-[10px] font-mono px-2 py-0.5 rounded border shrink-0 ' + statusColor + '">' + escapeHtml(item.status) + '</span></div>' +
           '<div class="text-[11px] text-cyan-400 font-tech">Pathway: ' + escapeHtml(item.pathway.title) + '</div>' +
-          (isLocked ? '<div class="text-[11px] text-amber-300 font-mono flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i> Locked: Complete ' + escapeHtml(item.missingPrerequisites.join(', ')) + '</div>' : '') +
-          '<p class="text-xs text-slate-300">' + (exam.questions ? exam.questions.length : 0) + ' Competency Questions | Passing Threshold: ' + (exam.passingScore || 85) + '%</p>' +
+          (item.unlocked === false ? '<div class="text-[11px] text-amber-300 font-mono flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i> Locked: Complete ' + escapeHtml(item.missingPrerequisites.join(', ')) + '</div>' : '') +
+          (item.cooldownUntil ? '<div class="text-[11px] text-amber-300 font-mono">Cooldown active until ' + escapeHtml(new Date(item.cooldownUntil).toLocaleString()) + '</div>' : '') +
+          '<p class="text-xs text-slate-300">' + (exam.questions ? exam.questions.length : 0) + ' Questions | Pass: ' + (exam.passingScore || 85) + '%' + (exam.timeLimitMinutes ? (' | ' + exam.timeLimitMinutes + ' min') : '') + '</p>' +
           (item.latestScore !== null ? '<div class="text-xs font-mono text-slate-200">Previous Score: <strong class="' + (item.passed ? 'text-emerald-400' : 'text-rose-400') + '">' + escapeHtml(item.latestScore) + '</strong></div>' : '') +
         '</div>' +
-        '<button onclick="' + (isLocked ? 'showToast(\'Complete prerequisite pathway first\', \'error\')' : 'launchExamModal(\'' + escapeHtml(exam.id) + '\', \'' + escapeHtml(item.pathway.id) + '\')') + '" ' + (isLocked ? 'disabled' : '') + ' class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition"><i data-lucide="' + (isLocked ? 'lock' : 'play') + '" class="w-3.5 h-3.5"></i> ' + (item.status === 'Passed' ? 'Review / Retake Assessment' : 'Launch Assessment') + '</button></div>';
+        '<button onclick="' + (isLocked ? 'showToast(\'Assessment is currently locked\', \'error\')' : 'launchExamModal(\'' + escapeHtml(exam.id) + '\', \'' + escapeHtml(item.pathway.id) + '\')') + '" ' + (isLocked ? 'disabled' : '') + ' class="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-xs rounded-xl shadow flex items-center justify-center gap-1.5 transition"><i data-lucide="' + (isLocked ? 'lock' : 'play') + '" class="w-3.5 h-3.5"></i> ' + (item.status === 'Passed' ? 'Review / Retake Assessment' : 'Launch Assessment') + '</button></div>';
     }).join('');
     if (window.lucide) lucide.createIcons();
   }).catch(function(err) {
@@ -1650,23 +1735,70 @@ function loadUserAssignedExams() {
   });
 }
 
+var _activeExamTimerId = null;
+
+function _shuffleIdxArray(len) {
+  var arr = [];
+  for (var i = 0; i < len; i++) arr.push(i);
+  for (var j = arr.length - 1; j > 0; j--) {
+    var k = Math.floor(Math.random() * (j + 1));
+    var tmp = arr[j]; arr[j] = arr[k]; arr[k] = tmp;
+  }
+  return arr;
+}
+
 function launchExamModal(examId, pathwayId) {
   var exam = (window.hubState.exams || []).find(function(e) { return e.id === examId; });
   if (!exam) return showToast('Exam not found', 'error');
-  currentExam = { exam: exam, pathwayId: pathwayId };
+  if (_activeExamTimerId) { clearInterval(_activeExamTimerId); _activeExamTimerId = null; }
+
+  var origQuestions = exam.questions || [];
+  var questionOrder = exam.shuffleQuestions ? _shuffleIdxArray(origQuestions.length) : origQuestions.map(function(_, i) { return i; });
+  var optionMaps = questionOrder.map(function(origIdx) {
+    var opts = (origQuestions[origIdx] && origQuestions[origIdx].options) || [];
+    return exam.shuffleOptions ? _shuffleIdxArray(opts.length) : opts.map(function(_, i) { return i; });
+  });
+
+  currentExam = { exam: exam, pathwayId: pathwayId, questionOrder: questionOrder, optionMaps: optionMaps };
   document.getElementById('modalExamTitle').innerText = exam.title;
-  document.getElementById('modalExamSubtitle').innerText = 'Passing Threshold: ' + (exam.passingScore || 85) + '% | ' + (exam.questions ? exam.questions.length : 0) + ' Questions';
+  document.getElementById('modalExamSubtitle').innerText = 'Passing Threshold: ' + (exam.passingScore || 85) + '% | ' + origQuestions.length + ' Questions';
+
+  var timerBadge = document.getElementById('modalExamTimerBadge');
+  if (timerBadge) {
+    if (Number(exam.timeLimitMinutes || 0) > 0) {
+      var remainingSec = Number(exam.timeLimitMinutes) * 60;
+      timerBadge.classList.remove('hidden');
+      var updateTimer = function() {
+        var m = Math.floor(remainingSec / 60);
+        var s = remainingSec % 60;
+        timerBadge.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        if (remainingSec <= 0) {
+          clearInterval(_activeExamTimerId);
+          _activeExamTimerId = null;
+          showToast('Time limit reached — submitting assessment.', 'info');
+          submitActiveExamAnswers(true);
+        }
+        remainingSec--;
+      };
+      updateTimer();
+      _activeExamTimerId = setInterval(updateTimer, 1000);
+    } else {
+      timerBadge.classList.add('hidden');
+    }
+  }
 
   var container = document.getElementById('modalExamQuestions');
   container.classList.remove('hidden');
   document.getElementById('btnSubmitExam').classList.remove('hidden');
   document.getElementById('modalExamResultCard').classList.add('hidden');
 
-  container.innerHTML = (exam.questions || []).map(function(q, qIdx) {
+  container.innerHTML = questionOrder.map(function(origQIdx, displayIdx) {
+    var q = origQuestions[origQIdx];
+    var optMap = optionMaps[displayIdx];
     return '<div class="p-3.5 bg-[#081426] rounded-xl border border-[#1e3f66] space-y-2.5">' +
-      '<div class="font-bold text-xs text-white">' + (qIdx + 1) + '. ' + escapeHtml(q.q) + '</div>' +
-      '<div class="space-y-1.5">' + (q.options || []).map(function(opt, optIdx) {
-        return '<label class="flex items-center gap-2 p-2 rounded-lg bg-[#0f213b] hover:bg-[#112542] cursor-pointer text-xs text-slate-200 border border-[#1e3f66]"><input type="radio" name="modal_q_' + qIdx + '" value="' + optIdx + '" class="accent-cyan-500"><span>' + escapeHtml(opt) + '</span></label>';
+      '<div class="font-bold text-xs text-white">' + (displayIdx + 1) + '. ' + escapeHtml(q.q) + '</div>' +
+      '<div class="space-y-1.5">' + optMap.map(function(origOptIdx, displayOptIdx) {
+        return '<label class="flex items-center gap-2 p-2 rounded-lg bg-[#0f213b] hover:bg-[#112542] cursor-pointer text-xs text-slate-200 border border-[#1e3f66]"><input type="radio" name="modal_q_' + displayIdx + '" value="' + displayOptIdx + '" class="accent-cyan-500"><span>' + escapeHtml((q.options || [])[origOptIdx]) + '</span></label>';
       }).join('') + '</div></div>';
   }).join('');
 
@@ -1675,10 +1807,11 @@ function launchExamModal(examId, pathwayId) {
 }
 
 function closeExamModal() {
+  if (_activeExamTimerId) { clearInterval(_activeExamTimerId); _activeExamTimerId = null; }
   document.getElementById('examModal').classList.add('hidden');
 }
 
-function submitActiveExamAnswers() {
+function submitActiveExamAnswers(forceTimeout) {
   if (!currentExam || !currentExam.exam) return;
   var exam = currentExam.exam;
   var questions = exam.questions || [];
@@ -1686,16 +1819,23 @@ function submitActiveExamAnswers() {
 
   for (var i = 0; i < questions.length; i++) {
     var sel = document.querySelector('input[name="modal_q_' + i + '"]:checked');
-    if (!sel) return showToast('Please answer all questions before submitting', 'error');
-    selectedAnswers.push(parseInt(sel.value, 10));
+    if (!sel) {
+      if (forceTimeout) selectedAnswers.push(0);
+      else return showToast('Please answer all questions before submitting', 'error');
+    } else {
+      selectedAnswers.push(parseInt(sel.value, 10));
+    }
   }
 
+  if (_activeExamTimerId) { clearInterval(_activeExamTimerId); _activeExamTimerId = null; }
   var submitBtn = document.getElementById('btnSubmitExam');
   if (submitBtn) submitBtn.disabled = true;
 
-  backendBridge.call('submitExamResult', [currentExam.pathwayId, exam.id, selectedAnswers]).then(function(record) {
+  var meta = { questionOrder: currentExam.questionOrder, optionMaps: currentExam.optionMaps };
+  backendBridge.call('submitExamResult', [currentExam.pathwayId, exam.id, selectedAnswers, meta]).then(function(record) {
     var score = (record && typeof record.numericScore === 'number') ? record.numericScore : 0;
     var passed = Boolean(record && record.passed);
+    var missed = (record && Array.isArray(record.missedQuestions)) ? record.missedQuestions : [];
     document.getElementById('modalExamQuestions').classList.add('hidden');
     if (submitBtn) {
       submitBtn.classList.add('hidden');
@@ -1704,9 +1844,23 @@ function submitActiveExamAnswers() {
     var resultCard = document.getElementById('modalExamResultCard');
     resultCard.classList.remove('hidden');
     resultCard.className = "p-5 rounded-2xl space-y-3 " + (passed ? "bg-emerald-950/50 border border-emerald-500/50" : "bg-rose-950/50 border border-rose-500/50");
+    var certHtml = record && record.certificateId
+      ? '<div class="inline-block px-3 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-500/40 font-mono text-[11px]">Certificate ID: ' + escapeHtml(record.certificateId) + '</div>'
+      : '';
+    var remHtml = missed.filter(function(m) { return m.remediationSection; }).length
+      ? '<div class="text-left p-3 rounded-xl bg-[#081426] border border-[#1e3f66] space-y-1.5"><div class="text-[11px] font-bold text-amber-300">Recommended SOP Sections to Review:</div>' +
+          missed.filter(function(m) { return m.remediationSection; }).map(function(m) {
+            return '<button type="button" onclick="closeExamModal(); switchMainView(\'knowledge\'); loadSectionData(\'' + escapeHtml(m.remediationSection) + '\');" class="block text-left text-xs text-cyan-300 hover:underline">&rarr; ' + escapeHtml(m.remediationSection) + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
     resultCard.innerHTML =
       '<div class="text-center space-y-2"><div class="text-lg font-bold ' + (passed ? 'text-emerald-300' : 'text-rose-300') + '">' + (passed ? 'Clinical Accreditation Passed!' : 'Retake Required') + '</div>' +
-      '<div class="font-mono text-2xl font-bold text-white">' + score + '%</div><p class="text-xs text-slate-200">' + (passed ? 'Congratulations! Your accredited completion has been logged to Firestore.' : 'Minimum passing threshold was not met. Please review the SOP directives and retake.') + '</p></div>';
+      '<div class="font-mono text-2xl font-bold text-white">' + score + '%</div>' + certHtml +
+      '<p class="text-xs text-slate-200">' + (passed ? 'Congratulations! Your accredited completion & certificate have been logged to Cloud Firestore.' : 'Minimum passing threshold was not met. Please review the SOP directives and retake.') + '</p>' +
+      remHtml +
+      (passed ? '<div><button type="button" onclick="closeExamModal(); switchMainView(\'credentials\');" class="mt-2 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">View Printable Certificate</button></div>' : '') +
+      '</div>';
     loadUserAssignedExams();
     if (window.lucide) lucide.createIcons();
   }).catch(function(err) {
@@ -1734,7 +1888,7 @@ function populateRecorderSectionSelect() {
     }
   });
   sel.innerHTML = '<option value="">Select Target Module...</option>' + Array.from(new Set(allSecs)).map(function(s) {
-    return '<option value="' + s + '" ' + (currentSection === s ? 'selected' : '') + '>' + s + '</option>';
+    return '<option value="' + escapeHtml(s) + '" ' + (currentSection === s ? 'selected' : '') + '>' + escapeHtml(s) + '</option>';
   }).join('');
 }
 
@@ -2218,11 +2372,12 @@ function loadDashboardView() {
     window.hubState.exams = dash.exams || [];
     window.hubState.pathways = pathways;
     window.hubState.assignments = assignments;
+    window.hubState.roles = users;
     window.hubState.dops = dash.dopsEvaluations || [];
     window.hubState.restorePoints = dash.restorePoints || [];
     window.hubState.systemSettings = dash.systemSettings || {};
     window.hubState.simulatorUrl = dash.simulatorUrl || "/simulator";
-    window.hubState.cloudRunUrl = dash.cloudRunUrl || window.hubState.cloudRunUrl;
+    window.hubState.cloudRunUrl = dash.cloudRunUrl || "";
 
     var fPanel = document.getElementById('flaggedUsersPanel');
     var fList = document.getElementById('flaggedUsersList');
@@ -2235,33 +2390,12 @@ function loadDashboardView() {
       }
     }
 
-    document.getElementById('assignmentsTableBody').innerHTML = assignments.map(function(a) {
-      var pw = pathways.find(function(p) { return p.id === a.pathwayId; });
-      return '<tr class="border-b border-[#1e3f66]"><td class="p-2 font-medium text-white">' + escapeHtml(a.userEmail) + '</td><td class="p-2 text-cyan-400">' + escapeHtml(pw ? pw.title : a.pathwayId) + '</td><td class="p-2 text-slate-300">' + escapeHtml(a.assignedBy) + '</td><td class="p-2"><span class="px-2 py-0.5 rounded text-[10px] ' + (a.status === 'completed' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-cyan-950 text-cyan-300 border border-cyan-500/40') + '">' + escapeHtml(a.status) + '</span></td><td class="p-2 text-slate-300">' + escapeHtml(a.assignedDate) + '</td></tr>';
-    }).join('');
-
-    document.getElementById('usersTableBody').innerHTML = Object.keys(users).map(function(email) {
-      var u = users[email];
-      var role = (typeof u === 'object') ? (u.role || 'End User') : u;
-      var hasPwd = (typeof u === 'object') && u.hasPassword;
-      var hasInv = (typeof u === 'object') && u.hasPendingInvite;
-      var statusBadge = hasPwd
-        ? '<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-500/40">Active</span>'
-        : (hasInv
-          ? '<span class="px-2 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-500/40">Invite Pending</span>'
-          : '<span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-600/40">Needs Activation</span>');
-      var safeEmailArg = encodeURIComponent(email);
-      return '<tr class="border-b border-[#1e3f66]">' +
-        '<td class="p-2 font-medium text-white">' + escapeHtml(email) + '</td>' +
-        '<td class="p-2 text-cyan-400 font-tech uppercase">' + escapeHtml(role) + '</td>' +
-        '<td class="p-2">' + statusBadge + '</td>' +
-        '<td class="p-2 text-slate-300">' + escapeHtml((u && u.createdDate) || 'Active') + '</td>' +
-        '<td class="p-2 text-right space-x-1.5 whitespace-nowrap">' +
-          '<button type="button" onclick="generateInviteForEmail(\'' + safeEmailArg + '\', \'' + encodeURIComponent(role) + '\')" class="px-2 py-1 rounded bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold">Invite Code</button>' +
-          '<button type="button" onclick="adminResetPasswordPrompt(\'' + safeEmailArg + '\')" class="px-2 py-1 rounded bg-[#112542] hover:bg-[#18355c] text-cyan-300 border border-[#1e3f66] text-[10px] font-bold">Set Password</button>' +
-        '</td>' +
-      '</tr>';
-    }).join('');
+    if (typeof window.renderFilteredAssignmentsTable === 'function') {
+      window.renderFilteredAssignmentsTable();
+    }
+    if (typeof window.renderFilteredUsersTable === 'function') {
+      window.renderFilteredUsersTable();
+    }
 
     var options = pathways.map(function(p) { return '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.title) + '</option>'; }).join('');
     document.getElementById('singlePathwaySelect').innerHTML = options;
@@ -2342,61 +2476,65 @@ function deleteRestorePointAction(rpId) {
 }
 
 function downloadLocalJsonBackup() {
-  var backup = {
-    exportedAt: new Date().toISOString(),
-    exportedBy: currentUser.email,
-    taxonomy: window.hubState.taxonomy,
-    pathways: window.hubState.pathways,
-    exams: window.hubState.exams,
-    uiText: window.appUiText
-  };
-  var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = "Radiology_Enterprise_Training_Hub_Backup_" + Date.now() + ".json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  showToast("Local JSON backup downloaded", "success");
+  showToast("Generating complete sanitized enterprise backup...", "info");
+  backendBridge.call('exportFullBackup', []).then(function(backup) {
+    var blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = "Radiology_Enterprise_Training_Hub_Full_Backup_" + Date.now() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("Complete JSON backup downloaded (password hashes excluded).", "success");
+  }).catch(function(err) {
+    showToast("Backup export failed: " + (err.message || err), "error");
+  });
 }
 
 function populateSystemSettingsForm() {
   var cfg = window.hubState.systemSettings || {};
   if (document.getElementById('cfgGcpProjectId')) document.getElementById('cfgGcpProjectId').value = cfg.gcpProjectId || 'radmanagement-prod';
+  if (document.getElementById('cfgVertexModel')) document.getElementById('cfgVertexModel').value = cfg.vertexModel || 'gemini-2.5-flash';
+  if (document.getElementById('cfgAllowedDomains')) document.getElementById('cfgAllowedDomains').value = Array.isArray(cfg.allowedDomains) ? cfg.allowedDomains.join(', ') : (cfg.allowedDomains || '');
+  if (document.getElementById('cfgGoogleOAuthClientId')) document.getElementById('cfgGoogleOAuthClientId').value = cfg.googleOAuthClientId || '';
   if (document.getElementById('cfgCloudRunUrl')) document.getElementById('cfgCloudRunUrl').value = cfg.cloudRunUrl || '';
-  var apiKeyEl = document.getElementById('cfgGoogleApiKey');
-  if (apiKeyEl) {
-    apiKeyEl.value = '';
-    apiKeyEl.placeholder = cfg.hasGoogleApiKey ? 'Configured (leave blank to keep existing key)' : 'Enter Google API Key...';
-  }
   if (document.getElementById('cfgGcsBucketName')) document.getElementById('cfgGcsBucketName').value = cfg.gcsBucketName || 'radmanagement-prod-radtraining-media';
   if (document.getElementById('cfgCanvasBaseUrl')) document.getElementById('cfgCanvasBaseUrl').value = cfg.canvasBaseUrl || '';
-  var canvasTokEl = document.getElementById('cfgCanvasApiToken');
-  if (canvasTokEl) {
-    canvasTokEl.value = '';
-    canvasTokEl.placeholder = cfg.hasCanvasApiToken ? 'Configured (leave blank to keep existing token)' : 'Enter Canvas API Token...';
-  }
   if (document.getElementById('cfgMinPassingScore')) document.getElementById('cfgMinPassingScore').value = cfg.minPassingScore || 85;
   if (document.getElementById('cfgEscalationEmail')) document.getElementById('cfgEscalationEmail').value = cfg.escalationEmail || '';
+  if (document.getElementById('cfgDisableBootstrapPassword')) document.getElementById('cfgDisableBootstrapPassword').checked = Boolean(cfg.disableBootstrapPassword);
+
+  var secBox = document.getElementById('cfgSecretManagerStatusBox');
+  if (secBox) {
+    var emailSt = cfg.emailProviderStatus || { configured: false, provider: 'none' };
+    secBox.innerHTML =
+      '<div class="font-tech text-[10px] uppercase font-bold text-slate-300">Managed Runtime Secrets (GCP Secret Manager / IAM)</div>' +
+      '<div class="flex items-center justify-between"><span>Vertex AI Gemini</span><span class="font-mono text-emerald-300">IAM ADC Active (Zero Key)</span></div>' +
+      '<div class="flex items-center justify-between"><span>Canvas LMS API Token</span><span class="font-mono ' + (cfg.hasCanvasApiToken ? 'text-emerald-300' : 'text-slate-400') + '">' + (cfg.hasCanvasApiToken ? 'Configured via Env/Secret' : 'Not Configured') + '</span></div>' +
+      '<div class="flex items-center justify-between"><span>Email Delivery Transport</span><span class="font-mono ' + (emailSt.configured ? 'text-emerald-300' : 'text-slate-400') + '">' + (emailSt.configured ? ('Active (' + escapeHtml(emailSt.provider.toUpperCase()) + ')') : 'In-App Only (Set SMTP_* or SENDGRID_API_KEY)') + '</span></div>';
+  }
 }
 
 function saveSystemSettingsAction() {
   var payload = {
-    gcpProjectId: document.getElementById('cfgGcpProjectId').value.trim(),
-    cloudRunUrl: document.getElementById('cfgCloudRunUrl').value.trim(),
-    googleApiKey: document.getElementById('cfgGoogleApiKey').value.trim(),
-    gcsBucketName: document.getElementById('cfgGcsBucketName').value.trim(),
-    canvasBaseUrl: document.getElementById('cfgCanvasBaseUrl').value.trim(),
-    canvasApiToken: document.getElementById('cfgCanvasApiToken').value.trim(),
-    minPassingScore: parseInt(document.getElementById('cfgMinPassingScore').value, 10) || 85,
-    escalationEmail: document.getElementById('cfgEscalationEmail').value.trim()
+    gcpProjectId: (document.getElementById('cfgGcpProjectId') || {}).value ? document.getElementById('cfgGcpProjectId').value.trim() : 'radmanagement-prod',
+    vertexModel: (document.getElementById('cfgVertexModel') || {}).value ? document.getElementById('cfgVertexModel').value.trim() : 'gemini-2.5-flash',
+    allowedDomains: (document.getElementById('cfgAllowedDomains') || {}).value ? document.getElementById('cfgAllowedDomains').value.trim() : '',
+    googleOAuthClientId: (document.getElementById('cfgGoogleOAuthClientId') || {}).value ? document.getElementById('cfgGoogleOAuthClientId').value.trim() : '',
+    cloudRunUrl: (document.getElementById('cfgCloudRunUrl') || {}).value ? document.getElementById('cfgCloudRunUrl').value.trim() : '',
+    gcsBucketName: (document.getElementById('cfgGcsBucketName') || {}).value ? document.getElementById('cfgGcsBucketName').value.trim() : '',
+    canvasBaseUrl: (document.getElementById('cfgCanvasBaseUrl') || {}).value ? document.getElementById('cfgCanvasBaseUrl').value.trim() : '',
+    minPassingScore: parseInt((document.getElementById('cfgMinPassingScore') || {}).value, 10) || 85,
+    escalationEmail: (document.getElementById('cfgEscalationEmail') || {}).value ? document.getElementById('cfgEscalationEmail').value.trim() : '',
+    disableBootstrapPassword: Boolean((document.getElementById('cfgDisableBootstrapPassword') || {}).checked)
   };
 
   showToast("Saving system configuration...", "info");
   backendBridge.call('saveSystemSettings', [payload]).then(function(saved) {
     window.hubState.systemSettings = saved;
-    window.hubState.cloudRunUrl = saved.cloudRunUrl;
-    showToast("System & Cloud Run settings saved!", "success");
+    window.hubState.cloudRunUrl = saved.cloudRunUrl || '';
+    populateSystemSettingsForm();
+    showToast("System & Governance settings saved!", "success");
   }).catch(function(err) {
     showToast("Settings save error: " + (err.message || err), "error");
   });
@@ -2456,8 +2594,12 @@ function renderDopsTable(dopsList) {
 }
 
 function launchRadAiApp() {
-  var url = window.hubState.cloudRunUrl || "https://rad-help-gem-256519557164.us-east1.run.app/";
-  window.open(url, "RadAiAssistant", "width=1120,height=860,menubar=no,toolbar=no");
+  var url = safeUrl(window.hubState.cloudRunUrl || '');
+  if (!url || url === '#') {
+    showToast("Configure your External RAD-AI Copilot URL in Management Suite → System Settings.", "info");
+    return;
+  }
+  window.open(url, "RadAiAssistant", "width=1120,height=860,menubar=no,toolbar=no,noopener,noreferrer");
 }
 
 function copyCurrentSopToClipboard() {
@@ -2486,6 +2628,10 @@ function openSectionContentModal(type, mode, idx) {
 
   document.getElementById('scSecondaryFieldGroup').classList.remove('hidden');
   document.getElementById('scDescFieldGroup').classList.remove('hidden');
+  var pdfGroup = document.getElementById('scPdfUploadGroup');
+  var pdfStatus = document.getElementById('scPdfUploadStatus');
+  if (pdfGroup) pdfGroup.classList.toggle('hidden', type !== 'doc');
+  if (pdfStatus) pdfStatus.classList.add('hidden');
 
   if (type === 'highlight') {
     document.getElementById('scModalHeader').innerText = 'Edit Clinical Objectives';
@@ -2660,8 +2806,9 @@ function renderPathwaySidebar(assignments, pathways) {
 function submitSingleAssignment() {
   var email = document.getElementById('singleUserEmail').value.trim();
   var pwId = document.getElementById('singlePathwaySelect').value;
+  var dueDate = (document.getElementById('singleAssignDueDate') || {}).value || '';
   if (!email || !pwId) return showToast("Enter email and select pathway", "error");
-  backendBridge.call('bulkAssignPathway', [[email], pwId]).then(function() {
+  backendBridge.call('bulkAssignPathway', [[email], pwId, dueDate, true]).then(function() {
     showToast("Assigned pathway to " + email, "success");
     document.getElementById('singleUserEmail').value = '';
     loadDashboardView();
@@ -2673,9 +2820,10 @@ function submitSingleAssignment() {
 function submitBulkAssignment() {
   var raw = document.getElementById('bulkUserEmails').value.trim();
   var pwId = document.getElementById('bulkPathwaySelect').value;
+  var dueDate = (document.getElementById('bulkAssignDueDate') || {}).value || '';
   if (!raw || !pwId) return showToast("Enter emails and select pathway", "error");
   var list = raw.split(/[\n,]+/).map(function(e) { return e.trim(); }).filter(Boolean);
-  backendBridge.call('bulkAssignPathway', [list, pwId]).then(function(res) {
+  backendBridge.call('bulkAssignPathway', [list, pwId, dueDate, true]).then(function(res) {
     showToast("Assigned pathway to " + (res.count || list.length) + " staff members", "success");
     document.getElementById('bulkUserEmails').value = '';
     loadDashboardView();
@@ -2687,9 +2835,11 @@ function submitBulkAssignment() {
 function submitUserRole() {
   var email = document.getElementById('assignUserEmail').value.trim();
   var role = document.getElementById('assignUserRoleSelect').value;
+  var facility = (document.getElementById('assignUserFacility') || {}).value ? document.getElementById('assignUserFacility').value.trim() : '';
+  var department = (document.getElementById('assignUserDepartment') || {}).value || '';
   if (!email) return showToast("Enter user email", "error");
-  backendBridge.call('updateUserRole', [email, role]).then(function() {
-    showToast("Assigned role " + role + " to " + email, "success");
+  backendBridge.call('updateUserRole', [email, role, { facility: facility, department: department }]).then(function() {
+    showToast("Saved " + role + " profile for " + email, "success");
     document.getElementById('assignUserEmail').value = '';
     loadDashboardView();
   }).catch(function(err) {
@@ -2871,38 +3021,34 @@ function submitChangePassword() {
 function generateInviteForInputEmail() {
   var email = (document.getElementById('assignUserEmail') || {}).value || '';
   var role = (document.getElementById('assignUserRoleSelect') || {}).value || 'End User';
+  var facility = (document.getElementById('assignUserFacility') || {}).value || '';
+  var department = (document.getElementById('assignUserDepartment') || {}).value || '';
   if (!email.trim()) return showToast('Enter a user email first.', 'error');
-  generateInviteForEmail(encodeURIComponent(email.trim()), encodeURIComponent(role));
+  generateInviteForEmail(encodeURIComponent(email.trim()), encodeURIComponent(role), facility, department);
 }
 
-function generateInviteForEmail(encodedEmail, encodedRole) {
+function generateInviteForEmail(encodedEmail, encodedRole, facility, department) {
   var email = decodeURIComponent(encodedEmail);
   var role = decodeURIComponent(encodedRole || 'End User');
-  backendBridge.call('generateUserInvite', [email, role]).then(function(res) {
+  backendBridge.call('generateUserInvite', [email, role, true, facility || '', department || '']).then(function(res) {
     var banner = document.getElementById('generatedInviteBanner');
     var txt = document.getElementById('generatedInviteText');
+    window._lastActivationUrl = (res && res.activationUrl) || ('https://radtraining.org/login?tab=activate&email=' + encodeURIComponent(email) + '&code=' + encodeURIComponent(res.inviteCode || ''));
     if (banner && txt && res && res.inviteCode) {
-      txt.textContent = 'Invite for ' + res.email + ': ' + res.inviteCode + '  (Activate at https://radtraining.org/login → Activate Account)';
+      txt.textContent = 'Invite for ' + res.email + ': ' + res.inviteCode + (res.emailResult && res.emailResult.sent ? ' (Email Sent)' : ' (Use Copy Activation Link →)');
       banner.classList.remove('hidden');
     }
     showToast('Invitation code generated for ' + email, 'success');
-    loadDashboard();
+    loadDashboardView();
   }).catch(function(err) {
     showToast('Invite failed: ' + (err.message || err), 'error');
   });
 }
 
 function adminResetPasswordPrompt(encodedEmail) {
-  var email = decodeURIComponent(encodedEmail);
-  var pwd = window.prompt('Set new password for ' + email + ' (minimum 10 characters):');
-  if (!pwd) return;
-  if (pwd.length < 10) return showToast('Password must be at least 10 characters.', 'error');
-  backendBridge.call('setUserPassword', [email, pwd]).then(function() {
-    showToast('Password set for ' + email, 'success');
-    loadDashboard();
-  }).catch(function(err) {
-    showToast('Set password failed: ' + (err.message || err), 'error');
-  });
+  if (typeof window.openAdminSetPasswordModal === 'function') {
+    window.openAdminSetPasswordModal(encodedEmail);
+  }
 }
 
 function handleImportBackupFile(inputEl) {
